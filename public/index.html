@@ -1,0 +1,3596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RivalHQ — War Room</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<style>
+:root {
+  --bg: #060608;
+  --bg2: #0d0d10;
+  --bg3: #14141a;
+  --border: rgba(255,255,255,0.07);
+  --border-acid: rgba(184,255,0,0.2);
+  --acid: #B8FF00;
+  --acid-dim: rgba(184,255,0,0.15);
+  --white: #F0EEE9;
+  --muted: #7A7A90;
+  --steel: #2A2A38;
+  --red: #FF3B30;
+  --amber: #FF9500;
+  --blue: #0A84FF;
+  --green: #30D158;
+  --mono: 'IBM Plex Mono', monospace;
+  --sans: 'Syne', sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { height: 100%; }
+body { background: var(--bg); color: var(--white); font-family: var(--sans); min-height: 100%; }
+
+/* ── LAYOUT ── */
+#app { display: flex; height: calc(100vh - var(--demo-banner-offset, 0px)); margin-top: var(--demo-banner-offset, 0px); overflow: hidden; }
+#sidebar { width: 220px; min-width: 220px; background: var(--bg2); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+#main { flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
+
+/* ── AUTH PAGES ── */
+.auth-page { display: flex; align-items: flex-start; justify-content: center; min-height: 100vh; background: var(--bg); padding: 40px 20px; overflow-y: auto; }
+.auth-box { width: 380px; border: 1px solid var(--border); background: var(--bg2); padding: 40px; }
+.auth-logo { font-family: var(--mono); font-size: 11px; letter-spacing: 0.2em; color: var(--acid); text-transform: uppercase; margin-bottom: 32px; }
+.auth-title { font-size: 24px; font-weight: 700; margin-bottom: 8px; }
+.auth-sub { font-size: 13px; color: var(--muted); margin-bottom: 32px; }
+.auth-link { color: var(--acid); text-decoration: none; font-size: 13px; }
+.auth-step-indicator { display: flex; gap: 8px; margin-bottom: 32px; }
+.auth-step-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--steel); }
+.auth-step-dot.active { background: var(--acid); }
+
+/* ── FORM ELEMENTS ── */
+.form-group { margin-bottom: 16px; }
+label { display: block; font-family: var(--mono); font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+input, textarea, select {
+  width: 100%; background: var(--bg3); border: 1px solid var(--border);
+  color: var(--white); font-family: var(--mono); font-size: 13px;
+  padding: 10px 12px; outline: none; transition: border-color 0.15s;
+}
+input:focus, textarea:focus { border-color: var(--acid); }
+textarea { resize: vertical; min-height: 80px; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 10px 20px; font-family: var(--mono); font-size: 12px;
+  letter-spacing: 0.05em; font-weight: 500; cursor: pointer;
+  border: none; transition: all 0.15s; text-decoration: none;
+}
+.btn-primary { background: var(--acid); color: #000; }
+.btn-primary:hover { background: #cfff00; }
+.btn-ghost { background: transparent; color: var(--white); border: 1px solid var(--border); }
+.btn-ghost:hover { border-color: var(--muted); }
+.btn-danger { background: transparent; color: var(--red); border: 1px solid rgba(255,59,48,0.3); }
+.btn-danger:hover { background: rgba(255,59,48,0.1); }
+.btn-full { width: 100%; }
+.error-msg { color: var(--red); font-family: var(--mono); font-size: 11px; margin-top: 12px; }
+
+/* ── SIDEBAR ── */
+.sidebar-header { padding: 20px 16px 16px; border-bottom: 1px solid var(--border); }
+.sidebar-logo { font-family: var(--mono); font-size: 10px; letter-spacing: 0.2em; color: var(--acid); text-transform: uppercase; margin-bottom: 4px; }
+.sidebar-company { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vs-divider { padding: 12px 16px 8px; font-family: var(--mono); font-size: 9px; letter-spacing: 0.2em; color: var(--muted); text-transform: uppercase; }
+.competitor-list { flex: 1; overflow-y: auto; padding: 4px 8px; }
+.competitor-item {
+  display: flex; align-items: center; gap: 10px; padding: 8px;
+  cursor: pointer; border-radius: 4px; transition: background 0.1s; margin-bottom: 2px;
+}
+.competitor-item:hover { background: var(--bg3); }
+.competitor-item.active { background: var(--acid-dim); }
+.competitor-status { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+.status-running { background: var(--acid); box-shadow: 0 0 6px var(--acid); animation: pulse 1.5s ease-in-out infinite; }
+.status-complete { background: var(--green); }
+.status-error { background: var(--red); }
+.status-queued { background: var(--amber); }
+.status-none { background: var(--muted); }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+.competitor-info { flex: 1; min-width: 0; }
+.competitor-name { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.competitor-meta { font-family: var(--mono); font-size: 9px; color: var(--muted); }
+.severity-badge { font-family: var(--mono); font-size: 8px; padding: 2px 5px; border-radius: 2px; font-weight: 600; flex-shrink: 0; }
+.sev-critical { background: rgba(255,59,48,0.2); color: var(--red); }
+.sev-high { background: rgba(255,149,0,0.2); color: var(--amber); }
+.sev-medium { background: rgba(10,132,255,0.2); color: var(--blue); }
+.sev-low { background: rgba(48,209,88,0.2); color: var(--green); }
+.sidebar-footer { padding: 12px 8px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; }
+.sidebar-action { display: flex; align-items: center; gap: 8px; padding: 8px; cursor: pointer; border-radius: 4px; font-size: 12px; color: var(--muted); transition: all 0.1s; background: none; border: none; width: 100%; text-align: left; }
+.sidebar-action:hover { background: var(--bg3); color: var(--white); }
+.sidebar-action.active { background: var(--acid-dim); color: var(--acid); border: 1px solid var(--border-acid); }
+.add-competitor-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px; background: var(--acid-dim); border: 1px dashed var(--border-acid); color: var(--acid); font-family: var(--mono); font-size: 11px; cursor: pointer; transition: all 0.15s; }
+.add-competitor-btn:hover { background: rgba(184,255,0,0.25); }
+
+/* ── MAIN CONTENT ── */
+.main-topbar { padding: 16px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+.main-topbar h1 { font-size: 16px; font-weight: 700; }
+.topbar-meta { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+.progress-bar-wrap { height: 2px; background: var(--steel); flex-shrink: 0; }
+.progress-bar-fill { height: 100%; background: var(--acid); transition: width 0.4s ease; }
+
+/* ── TABS ── */
+.tabs { display: flex; border-bottom: 1px solid var(--border); flex-shrink: 0; padding: 0 24px; }
+.tab { padding: 12px 16px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.05em; cursor: pointer; border-bottom: 2px solid transparent; color: var(--muted); transition: all 0.15s; }
+.tab:hover { color: var(--white); }
+.tab.active { color: var(--acid); border-bottom-color: var(--acid); }
+.tab-content { flex: 1; padding: 24px; display: none; }
+.tab-content.active { display: block; }
+
+/* ── OVERVIEW / EMPTY STATES ── */
+.overview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.overview-card { border: 1px solid var(--border); background: var(--bg2); padding: 20px; }
+.overview-card-name { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+.overview-card-url { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-bottom: 16px; }
+.overview-card-signal { font-size: 12px; padding: 8px 0; border-top: 1px solid var(--border); }
+.empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 400px; text-align: center; gap: 12px; }
+.empty-title { font-size: 18px; font-weight: 700; }
+.empty-sub { font-size: 13px; color: var(--muted); max-width: 320px; line-height: 1.6; }
+.market-position { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border: 1px solid var(--border); font-family: var(--mono); font-size: 11px; margin-bottom: 24px; }
+.market-pos-leading { border-color: rgba(48,209,88,0.3); color: var(--green); }
+.market-pos-competitive { border-color: rgba(10,132,255,0.3); color: var(--blue); }
+.market-pos-at_risk { border-color: rgba(255,59,48,0.3); color: var(--red); }
+.market-pos-unknown { border-color: var(--border); color: var(--muted); }
+.recommendation-box { background: var(--bg2); border: 1px solid var(--border-acid); padding: 16px; margin-bottom: 24px; font-size: 13px; line-height: 1.6; }
+.recommendation-label { font-family: var(--mono); font-size: 9px; letter-spacing: 0.15em; color: var(--acid); text-transform: uppercase; margin-bottom: 8px; }
+
+/* ── SIGNALS ── */
+.signal-card { display: flex; gap: 0; margin-bottom: 12px; border: 1px solid var(--border); background: var(--bg2); overflow: hidden; }
+.signal-severity-bar { width: 3px; flex-shrink: 0; }
+.sev-bar-critical { background: var(--red); }
+.sev-bar-high { background: var(--amber); }
+.sev-bar-medium { background: var(--blue); }
+.sev-bar-low { background: var(--green); }
+.signal-body { padding: 16px; flex: 1; }
+.signal-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.signal-title { font-size: 14px; font-weight: 700; }
+.signal-desc { font-size: 13px; color: rgba(240,238,233,0.75); line-height: 1.6; margin-bottom: 12px; }
+.signal-evidence { margin-bottom: 12px; }
+.signal-evidence-item { font-family: var(--mono); font-size: 11px; color: var(--muted); padding: 2px 0; }
+.signal-evidence-item::before { content: "→ "; color: var(--acid); }
+.signal-action { background: var(--acid-dim); border: 1px solid var(--border-acid); padding: 10px 12px; font-size: 12px; color: var(--acid); line-height: 1.5; }
+.signal-action::before { content: "SUGGESTED: "; font-family: var(--mono); font-size: 10px; font-weight: 600; opacity: 0.7; }
+.signal-relevant-badge { font-family: var(--mono); font-size: 8px; padding: 3px 6px; background: rgba(184,255,0,0.1); border: 1px solid var(--border-acid); color: var(--acid); white-space: nowrap; }
+
+/* ── BATTLE CARD ── */
+.battle-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.battle-section { border: 1px solid var(--border); padding: 16px; }
+.battle-label { font-family: var(--mono); font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 12px; }
+.battle-label.strengths { color: var(--red); }
+.battle-label.weaknesses { color: var(--green); }
+.battle-label.win { color: var(--acid); }
+.battle-label.watch { color: var(--amber); }
+.battle-label.proof { color: var(--blue); }
+.battle-item { font-size: 12px; line-height: 1.6; padding: 6px 0; border-bottom: 1px solid var(--border); color: rgba(240,238,233,0.85); }
+.battle-item:last-child { border-bottom: none; }
+.battle-full { grid-column: 1 / -1; }
+
+/* ── RAW DATA ── */
+.data-section { margin-bottom: 32px; }
+.data-section-title { font-family: var(--mono); font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); margin-bottom: 16px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.pricing-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.pricing-tier { border: 1px solid var(--border); padding: 16px; background: var(--bg2); }
+.tier-name { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+.tier-price { font-family: var(--mono); font-size: 22px; font-weight: 600; color: var(--acid); margin-bottom: 4px; }
+.tier-price-sub { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-bottom: 12px; }
+.tier-feature { font-size: 11px; padding: 3px 0; color: rgba(240,238,233,0.75); }
+.tier-feature::before { content: "✓ "; color: var(--green); }
+.tier-custom { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.dept-bar-wrap { margin-bottom: 8px; }
+.dept-bar-label { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11px; margin-bottom: 4px; }
+.dept-bar-track { height: 6px; background: var(--steel); border-radius: 2px; overflow: hidden; }
+.dept-bar-fill { height: 100%; background: var(--acid); border-radius: 2px; }
+.changelog-entry { padding: 12px 0; border-bottom: 1px solid var(--border); display: flex; gap: 16px; }
+.changelog-type { font-family: var(--mono); font-size: 9px; padding: 2px 6px; border-radius: 2px; height: fit-content; flex-shrink: 0; }
+.type-feature { background: rgba(10,132,255,0.15); color: var(--blue); }
+.type-fix { background: rgba(255,59,48,0.15); color: var(--red); }
+.type-improvement { background: rgba(48,209,88,0.15); color: var(--green); }
+.type-unknown { background: var(--steel); color: var(--muted); }
+.changelog-date { font-family: var(--mono); font-size: 10px; color: var(--muted); flex-shrink: 0; }
+.changelog-text { font-size: 12px; line-height: 1.6; }
+.reviews-score { font-family: var(--mono); font-size: 40px; font-weight: 600; color: var(--acid); }
+.reviews-meta { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 20px; }
+.reviews-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.reviews-section { border: 1px solid var(--border); padding: 16px; }
+.reviews-section-title { font-family: var(--mono); font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 12px; }
+.reviews-section-title.complaints { color: var(--red); }
+.reviews-section-title.praises { color: var(--green); }
+.review-item { font-size: 12px; padding: 4px 0; line-height: 1.5; color: rgba(240,238,233,0.85); }
+.review-item::before { content: "— "; color: var(--muted); }
+.stat-row { display: flex; gap: 16px; margin-bottom: 24px; }
+.stat-box { flex: 1; border: 1px solid var(--border); padding: 16px; background: var(--bg2); }
+.stat-val { font-family: var(--mono); font-size: 28px; font-weight: 600; color: var(--acid); }
+.stat-label { font-family: var(--mono); font-size: 9px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; margin-top: 4px; }
+
+/* ── LIVE / RADAR FEEL ── */
+.live-badge { display: inline-flex; align-items: center; gap: 5px; font-family: var(--mono); font-size: 9px; letter-spacing: 0.15em; color: var(--acid); text-transform: uppercase; }
+.live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--acid); animation: livePulse 1.2s ease-in-out infinite; }
+@keyframes livePulse { 0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(184,255,0,0.4)} 50%{opacity:0.6;box-shadow:0 0 0 4px rgba(184,255,0,0)} }
+.radar-ring { position: absolute; inset: 0; border-radius: 50%; border: 1px solid rgba(184,255,0,0.15); animation: radarExpand 2.5s ease-out infinite; pointer-events: none; }
+@keyframes radarExpand { 0%{transform:scale(0.3);opacity:0.8} 100%{transform:scale(1.4);opacity:0} }
+.scan-glow { box-shadow: 0 0 0 1px rgba(184,255,0,0.08); animation: scanGlow 2s ease-in-out infinite; }
+@keyframes scanGlow { 0%,100%{box-shadow:0 0 0 1px rgba(184,255,0,0.08)} 50%{box-shadow:0 0 12px 2px rgba(184,255,0,0.15)} }
+.overview-stat-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px; }
+.overview-stat { border: 1px solid var(--border); padding: 16px; background: var(--bg2); }
+.overview-stat-val { font-family: var(--mono); font-size: 26px; font-weight: 600; color: var(--acid); line-height: 1; margin-bottom: 6px; }
+.overview-stat-val.red { color: var(--red); }
+.overview-stat-val.amber { color: var(--amber); }
+.overview-stat-val.green { color: var(--green); }
+.overview-stat-label { font-family: var(--mono); font-size: 9px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; }
+.my-company-panel { border: 1px solid var(--border-acid); background: rgba(184,255,0,0.04); padding: 14px 16px; margin-bottom: 16px; }
+.my-company-panel-label { font-family: var(--mono); font-size: 9px; letter-spacing: 0.15em; color: var(--acid); text-transform: uppercase; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+.my-company-panel-name { font-size: 14px; font-weight: 700; margin-bottom: 2px; }
+.my-company-panel-meta { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+.my-company-sidebar { padding: 8px 8px 0; }
+.my-company-item { display: flex; align-items: center; gap: 10px; padding: 8px; cursor: pointer; border-radius: 4px; transition: background 0.1s; border: 1px solid var(--border-acid); background: rgba(184,255,0,0.03); margin-bottom: 6px; }
+.my-company-item:hover { background: rgba(184,255,0,0.07); }
+.my-company-item.active { background: var(--acid-dim); }
+/* ── DATA QUALITY ── */
+.completeness-badge { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 10px; padding: 3px 8px; border: 1px solid; letter-spacing: 0.08em; }
+.completeness-badge.sufficient { border-color: rgba(52,199,89,0.4); color: var(--green); background: rgba(52,199,89,0.06); }
+.completeness-badge.partial { border-color: rgba(255,165,0,0.4); color: var(--amber); background: rgba(255,165,0,0.06); }
+.completeness-badge.insufficient { border-color: rgba(255,59,48,0.4); color: var(--red); background: rgba(255,59,48,0.06); }
+.data-coverage { background: var(--bg2); border: 1px solid var(--border); padding: 16px; margin-bottom: 20px; }
+.data-coverage-title { font-family: var(--mono); font-size: 9px; letter-spacing: 0.15em; color: var(--muted); text-transform: uppercase; margin-bottom: 12px; display: flex; align-items: center; gap: 12px; }
+.dblock-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.dblock { border: 1px solid var(--border); padding: 10px; background: var(--bg); }
+.dblock.complete { border-color: rgba(52,199,89,0.2); }
+.dblock.partial { border-color: rgba(255,165,0,0.2); }
+.dblock.failed { border-color: rgba(255,59,48,0.15); opacity: 0.6; }
+.dblock.skipped { opacity: 0.4; }
+.dblock-source { font-family: var(--mono); font-size: 9px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 4px; }
+.dblock-status { font-family: var(--mono); font-size: 10px; font-weight: 600; }
+.dblock-status.complete { color: var(--green); }
+.dblock-status.partial { color: var(--amber); }
+.dblock-status.failed { color: var(--red); }
+.dblock-count { font-family: var(--mono); font-size: 9px; color: var(--muted); margin-top: 2px; }
+/* ── CHANGE DETECTION ── */
+.change-report-box { background: var(--bg2); border: 1px solid var(--border); padding: 16px; margin-bottom: 20px; }
+.change-report-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
+.change-report-label { font-family: var(--mono); font-size: 9px; letter-spacing: 0.15em; color: var(--muted); text-transform: uppercase; }
+.change-score-pill { display: inline-flex; align-items: center; font-family: var(--mono); font-size: 10px; padding: 3px 10px; letter-spacing: 0.06em; }
+.change-score-pill.high { background: rgba(255,59,48,0.1); color: var(--red); border: 1px solid rgba(255,59,48,0.3); }
+.change-score-pill.medium { background: rgba(255,165,0,0.1); color: var(--amber); border: 1px solid rgba(255,165,0,0.3); }
+.change-score-pill.low { background: rgba(255,255,255,0.03); color: var(--muted); border: 1px solid var(--border); }
+.change-items { display: flex; flex-direction: column; gap: 6px; }
+.change-item { display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; background: var(--bg); font-size: 12px; line-height: 1.5; border: 1px solid var(--border); }
+.change-item-sig-high { border-left: 2px solid var(--red) !important; }
+.change-item-sig-medium { border-left: 2px solid var(--amber) !important; }
+.change-item-sig-low { border-left: 2px solid var(--muted) !important; }
+.change-type-tag { font-family: var(--mono); font-size: 9px; padding: 2px 6px; flex-shrink: 0; letter-spacing: 0.06em; }
+/* ── MARKET ANALYSIS ── */
+.market-analysis-box { background: var(--bg2); border: 1px solid var(--border); padding: 20px; margin-bottom: 20px; }
+.market-analysis-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 8px; }
+.market-analysis-label { font-family: var(--mono); font-size: 9px; letter-spacing: 0.15em; color: var(--muted); text-transform: uppercase; }
+.market-pos-badge { font-family: var(--mono); font-size: 10px; padding: 3px 10px; letter-spacing: 0.08em; border: 1px solid; }
+.market-pos-badge.leading { color: var(--green); border-color: rgba(52,199,89,0.4); background: rgba(52,199,89,0.06); }
+.market-pos-badge.competitive { color: var(--amber); border-color: rgba(255,165,0,0.4); background: rgba(255,165,0,0.06); }
+.market-pos-badge.at_risk { color: var(--red); border-color: rgba(255,59,48,0.4); background: rgba(255,59,48,0.06); }
+.market-pos-badge.unknown { color: var(--muted); border-color: var(--border); background: transparent; }
+.market-section-title { font-family: var(--mono); font-size: 9px; letter-spacing: 0.12em; color: var(--muted); text-transform: uppercase; margin: 16px 0 8px; }
+.market-signal-card { display: flex; gap: 10px; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border); margin-bottom: 6px; }
+.market-signal-bar { width: 3px; flex-shrink: 0; border-radius: 2px; }
+.market-signal-bar.critical { background: var(--red); }
+.market-signal-bar.high { background: var(--amber); }
+.market-signal-bar.medium { background: var(--blue); }
+.market-signal-bar.low { background: var(--muted); }
+.market-signal-type { font-family: var(--mono); font-size: 9px; padding: 2px 6px; letter-spacing: 0.06em; margin-bottom: 4px; display: inline-block; }
+.market-signal-involved { font-family: var(--mono); font-size: 9px; color: var(--muted); margin-top: 4px; }
+.threat-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.threat-row:last-child { border-bottom: none; }
+.threat-badge { font-family: var(--mono); font-size: 9px; padding: 2px 8px; flex-shrink: 0; }
+.threat-badge.critical { background: rgba(255,59,48,0.1); color: var(--red); border: 1px solid rgba(255,59,48,0.3); }
+.threat-badge.high { background: rgba(255,165,0,0.1); color: var(--amber); border: 1px solid rgba(255,165,0,0.3); }
+.threat-badge.medium { background: rgba(14,165,233,0.1); color: #38bdf8; border: 1px solid rgba(14,165,233,0.3); }
+.threat-badge.low { background: rgba(255,255,255,0.03); color: var(--muted); border: 1px solid var(--border); }
+.opportunity-box { background: rgba(184,255,0,0.04); border: 1px solid rgba(184,255,0,0.2); padding: 14px 16px; }
+.opportunity-label { font-family: var(--mono); font-size: 9px; letter-spacing: 0.12em; color: rgba(184,255,0,0.7); text-transform: uppercase; margin-bottom: 6px; }
+.market-list-item { font-size: 12px; line-height: 1.6; padding: 4px 0; display: flex; gap: 8px; color: rgba(240,238,233,0.8); }
+.market-list-item::before { content: "—"; color: var(--muted); flex-shrink: 0; }
+/* ── LOG ── */
+.log-container { background: var(--bg2); border: 1px solid var(--border); font-family: var(--mono); font-size: 11px; padding: 16px; height: 500px; overflow-y: auto; }
+.log-entry { padding: 3px 0; display: flex; gap: 12px; border-bottom: 1px solid rgba(255,255,255,0.03); }
+.log-time { color: var(--muted); flex-shrink: 0; }
+.log-source { flex-shrink: 0; width: 100px; }
+.log-src-pricing { color: var(--blue); }
+.log-src-jobs { color: var(--green); }
+.log-src-changelog { color: #a855f7; }
+.log-src-reviews_g2, .log-src-reviews_trustpilot { color: var(--amber); }
+.log-src-synthesis { color: var(--acid); }
+.log-src-system { color: var(--muted); }
+.log-src-blog { color: #e879f9; }
+.log-src-news { color: #38bdf8; }
+.log-src-reddit { color: #fb923c; }
+.log-src-producthunt { color: #f97316; }
+.log-src-crunchbase { color: #06b6d4; }
+.log-src-linkedin_company { color: #60a5fa; }
+.log-msg { color: rgba(240,238,233,0.8); word-break: break-word; }
+.log-type-error .log-msg { color: var(--red); }
+.log-type-complete .log-msg { color: var(--green); }
+
+/* ── MODAL ── */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 100; display: flex; align-items: center; justify-content: center; }
+.modal-overlay.hidden { display: none; }
+.modal { background: var(--bg2); border: 1px solid var(--border); width: 480px; max-height: 90vh; overflow-y: auto; }
+.modal-header { padding: 20px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+.modal-title { font-size: 16px; font-weight: 700; }
+.modal-close { background: none; border: none; color: var(--muted); font-size: 20px; cursor: pointer; line-height: 1; }
+.modal-body { padding: 24px; }
+.modal-footer { padding: 16px 24px; border-top: 1px solid var(--border); display: flex; gap: 8px; justify-content: flex-end; }
+.sources-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.source-check { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 8px; border: 1px solid var(--border); transition: border-color 0.1s; }
+.source-check:hover { border-color: var(--muted); }
+.source-check input { width: auto; }
+.source-check-label { font-family: var(--mono); font-size: 11px; }
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--steel); border-radius: 2px; }
+::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+/* ── HIDDEN ── */
+.hidden { display: none !important; }
+
+/* ── TOASTS ── */
+.toast-wrap {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: min(420px, calc(100vw - 24px));
+}
+.toast {
+  border: 1px solid var(--border);
+  background: var(--bg2);
+  color: var(--white);
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.toast.error { border-color: rgba(255,59,48,0.35); }
+.toast.warn { border-color: rgba(255,149,0,0.35); }
+.toast.info { border-color: rgba(10,132,255,0.35); }
+.toast-dot { width: 7px; height: 7px; border-radius: 50%; margin-top: 6px; flex-shrink: 0; }
+.toast.error .toast-dot { background: var(--red); }
+.toast.warn .toast-dot { background: var(--amber); }
+.toast.info .toast-dot { background: var(--blue); }
+
+/* ── ONBOARDING ── */
+.onboarding-page { display: flex; flex-direction: column; align-items: center; min-height: 100vh; background: var(--bg); padding: 40px 20px; overflow-y: auto; }
+.onboarding-box { width: 100%; max-width: 680px; }
+.onboarding-logo { font-family: var(--mono); font-size: 11px; letter-spacing: 0.2em; color: var(--acid); text-transform: uppercase; margin-bottom: 40px; }
+.onboarding-progress { display: flex; align-items: center; gap: 0; margin-bottom: 48px; }
+.ob-step { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 10px; letter-spacing: 0.05em; color: var(--muted); }
+.ob-step-num { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--steel); display: flex; align-items: center; justify-content: center; font-size: 10px; flex-shrink: 0; }
+.ob-step.active .ob-step-num { background: var(--acid); border-color: var(--acid); color: #000; font-weight: 700; }
+.ob-step.done .ob-step-num { background: var(--green); border-color: var(--green); color: #000; }
+.ob-step.active { color: var(--white); }
+.ob-step-line { flex: 1; height: 1px; background: var(--steel); margin: 0 8px; min-width: 32px; }
+.ob-heading { font-size: 28px; font-weight: 800; margin-bottom: 8px; letter-spacing: -0.02em; }
+.ob-sub { font-size: 14px; color: rgba(240,238,233,0.6); margin-bottom: 32px; line-height: 1.6; }
+
+/* Geography cards */
+.geo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 24px; }
+.geo-card { border: 1px solid var(--border); padding: 14px 16px; cursor: pointer; display: flex; align-items: center; gap: 12px; transition: all 0.15s; }
+.geo-card:hover { border-color: var(--muted); }
+.geo-card.selected { border-color: var(--acid); background: var(--acid-dim); }
+.geo-card-icon { font-size: 20px; }
+.geo-card-text { flex: 1; }
+.geo-card-label { font-size: 13px; font-weight: 600; }
+.geo-card-sub { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+.geo-card.selected .geo-card-sub { color: var(--acid); }
+
+/* Upload zone */
+.upload-zone { border: 1px dashed var(--border); padding: 24px; text-align: center; cursor: pointer; transition: all 0.15s; margin-bottom: 24px; }
+.upload-zone:hover { border-color: var(--muted); }
+.upload-zone.has-file { border-color: var(--green); }
+.upload-label { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.upload-label span { color: var(--acid); text-decoration: underline; }
+
+/* Finding competitors loader */
+.discovery-loader { padding: 32px 0; }
+.discovery-step-row { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; font-size: 13px; }
+.ds-icon { width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; }
+.ds-done { color: var(--green); }
+.ds-running { color: var(--acid); animation: spin 1s linear infinite; }
+.ds-waiting { color: var(--steel); }
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+.ds-text { color: var(--muted); }
+.ds-text.active { color: var(--white); }
+.ds-text.done { color: rgba(240,238,233,0.5); }
+.discovery-message { font-family: var(--mono); font-size: 11px; color: var(--acid); margin-top: 24px; min-height: 20px; }
+.discovery-timeout { margin-top: 32px; padding: 16px; border: 1px solid var(--border); font-size: 12px; color: var(--muted); display: none; }
+.discovery-timeout a { color: var(--acid); cursor: pointer; text-decoration: underline; }
+
+/* Candidate cards */
+.candidate-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 24px; }
+.candidate-card { border: 1px solid var(--border); padding: 16px; cursor: pointer; transition: all 0.15s; position: relative; }
+.candidate-card:hover { border-color: var(--muted); }
+.candidate-card.selected { border-color: var(--acid); background: var(--acid-dim); }
+.candidate-check { position: absolute; top: 12px; right: 12px; width: 18px; height: 18px; border: 1px solid var(--border); border-radius: 2px; display: flex; align-items: center; justify-content: center; font-size: 11px; }
+.candidate-card.selected .candidate-check { background: var(--acid); border-color: var(--acid); color: #000; }
+.candidate-name { font-size: 13px; font-weight: 700; margin-bottom: 2px; padding-right: 28px; }
+.candidate-url { font-family: var(--mono); font-size: 9px; color: var(--muted); margin-bottom: 8px; }
+.candidate-desc { font-size: 11px; color: rgba(240,238,233,0.7); line-height: 1.5; margin-bottom: 10px; }
+.similarity-badge { display: inline-block; font-family: var(--mono); font-size: 8px; font-weight: 700; padding: 2px 6px; letter-spacing: 0.05em; }
+.sim-direct { background: rgba(255,59,48,0.2); color: var(--red); }
+.sim-adjacent { background: rgba(255,149,0,0.2); color: var(--amber); }
+.sim-indirect { background: rgba(90,90,106,0.2); color: var(--muted); }
+.candidate-reason { font-family: var(--mono); font-size: 9px; color: var(--muted); margin-top: 6px; line-height: 1.4; }
+.manual-add-row { display: flex; gap: 8px; margin-bottom: 16px; }
+.manual-add-row input { flex: 1; }
+.candidate-count { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 20px; }
+.candidate-count span { color: var(--acid); font-weight: 700; }
+
+/* Landscape step */
+.landscape-market-card { border: 1px solid var(--border-acid); background: var(--bg2); padding: 24px; margin-bottom: 24px; }
+.lm-eyebrow { font-family: var(--mono); font-size: 9px; letter-spacing: 0.2em; color: var(--muted); text-transform: uppercase; margin-bottom: 8px; }
+.lm-title { font-size: 20px; font-weight: 800; margin-bottom: 16px; letter-spacing: -0.01em; }
+.lm-intensity { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
+.lm-intensity-label { font-family: var(--mono); font-size: 10px; color: var(--muted); width: 140px; }
+.lm-bar-track { flex: 1; height: 6px; background: var(--steel); border-radius: 3px; overflow: hidden; }
+.lm-bar-fill { height: 100%; background: linear-gradient(90deg, var(--green), var(--amber), var(--red)); border-radius: 3px; transition: width 0.8s ease; }
+.lm-score { font-family: var(--mono); font-size: 11px; color: var(--white); width: 40px; text-align: right; }
+.lm-position-badge { display: inline-block; font-family: var(--mono); font-size: 10px; font-weight: 700; padding: 4px 10px; letter-spacing: 0.08em; margin-bottom: 12px; }
+.pos-pioneering { background: rgba(48,209,88,0.2); color: var(--green); }
+.pos-emerging { background: rgba(10,132,255,0.2); color: var(--blue); }
+.pos-competitive { background: rgba(255,149,0,0.2); color: var(--amber); }
+.pos-crowded { background: rgba(255,59,48,0.2); color: var(--red); }
+.lm-desc { font-size: 13px; color: rgba(240,238,233,0.75); line-height: 1.65; }
+
+/* Domain ranking */
+.ranking-section { margin-bottom: 24px; }
+.ranking-title { font-family: var(--mono); font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); margin-bottom: 16px; }
+.rank-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; padding: 8px 12px; }
+.rank-row.you { background: var(--acid-dim); border: 1px solid var(--border-acid); }
+.rank-num { font-family: var(--mono); font-size: 11px; color: var(--muted); width: 20px; flex-shrink: 0; }
+.rank-row.you .rank-num { color: var(--acid); font-weight: 700; }
+.rank-name { font-size: 12px; font-weight: 600; width: 130px; flex-shrink: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rank-row.you .rank-name { color: var(--acid); }
+.rank-bar-track { flex: 1; height: 5px; background: var(--steel); border-radius: 2px; overflow: hidden; }
+.rank-bar-fill { height: 100%; border-radius: 2px; background: var(--muted); }
+.rank-row.you .rank-bar-fill { background: var(--acid); }
+.rank-label { font-family: var(--mono); font-size: 9px; color: var(--muted); width: 70px; text-align: right; flex-shrink: 0; }
+.rank-row.you .rank-label { color: var(--acid); }
+.strength-Dominant { color: var(--red); }
+.strength-Strong { color: var(--amber); }
+.strength-Growing { color: var(--blue); }
+.strength-Emerging { color: var(--green); }
+.strength-Adjacent { color: var(--muted); }
+
+/* Plan recommendation card */
+.plan-rec-card { border: 1px solid var(--border-acid); background: var(--bg2); padding: 24px; margin-bottom: 32px; }
+.plan-rec-eyebrow { font-family: var(--mono); font-size: 9px; letter-spacing: 0.2em; color: var(--acid); text-transform: uppercase; margin-bottom: 16px; }
+.plan-rec-name { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
+.plan-rec-price { font-family: var(--mono); font-size: 14px; color: var(--muted); margin-bottom: 16px; }
+.plan-rec-reason { font-size: 13px; color: rgba(240,238,233,0.75); line-height: 1.65; margin-bottom: 8px; }
+.plan-rec-trigger { font-family: var(--mono); font-size: 11px; color: var(--muted); padding: 10px 12px; border: 1px solid var(--border); margin-bottom: 20px; }
+.plan-rec-trigger::before { content: "UPGRADE WHEN: "; color: var(--amber); }
+.plan-rec-actions { display: flex; gap: 12px; }
+
+/* Domain ranking mini panel in warroom */
+.ranking-panel { border: 1px solid var(--border); background: var(--bg2); padding: 16px 20px; margin-bottom: 20px; }
+.ranking-panel-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; cursor: pointer; }
+.ranking-panel-title { font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.ranking-panel-badge { font-family: var(--mono); font-size: 10px; color: var(--acid); }
+.rank-mini-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.rank-mini-num { font-family: var(--mono); font-size: 10px; color: var(--muted); width: 16px; }
+.rank-mini-name { font-size: 11px; width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-mini-bar { flex: 1; height: 4px; background: var(--steel); border-radius: 2px; overflow: hidden; }
+.rank-mini-fill { height: 100%; background: var(--muted); border-radius: 2px; }
+.rank-mini-row.you .rank-mini-name { color: var(--acid); font-weight: 700; }
+.rank-mini-row.you .rank-mini-fill { background: var(--acid); }
+
+/* Plan limit badge in sidebar */
+.plan-limit-badge { font-family: var(--mono); font-size: 9px; color: var(--muted); padding: 8px 12px; border-top: 1px solid var(--border); line-height: 1.5; }
+.plan-limit-badge a { color: var(--acid); cursor: pointer; text-decoration: underline; }
+
+/* ── PRELOADER ── */
+#preloader {
+  position: fixed; inset: 0; background: var(--bg); z-index: 9999;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px;
+  transition: opacity 0.4s ease, visibility 0.4s ease;
+}
+#preloader.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+.preloader-logo { font-family: var(--mono); font-size: 12px; letter-spacing: 0.2em; color: var(--acid); text-transform: uppercase; }
+.preloader-bar-track { width: 200px; height: 2px; background: var(--steel); border-radius: 1px; overflow: hidden; }
+.preloader-bar-fill { height: 100%; background: var(--acid); border-radius: 1px; animation: preload-fill 1.2s ease forwards; }
+@keyframes preload-fill { from { width: 0; } to { width: 100%; } }
+
+/* ── GOOGLE BUTTON ── */
+.btn-google {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; padding: 10px 20px; background: #fff; color: #1f1f1f;
+  border: 1px solid #dadce0; font-family: var(--mono); font-size: 12px;
+  cursor: pointer; transition: box-shadow 0.15s; margin-bottom: 16px;
+}
+.btn-google:hover { box-shadow: 0 1px 4px rgba(0,0,0,0.3); }
+.or-divider { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; font-family: var(--mono); font-size: 10px; color: var(--muted); }
+.or-divider::before, .or-divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+/* ── DEMO BANNER ── */
+.demo-banner {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 200;
+  background: var(--acid); color: #000; font-family: var(--mono); font-size: 11px;
+  padding: 8px 16px; display: flex; align-items: center; justify-content: space-between;
+  gap: 16px;
+}
+.demo-banner.hidden { display: none !important; }
+.demo-banner-text { font-weight: 600; letter-spacing: 0.05em; }
+.demo-banner-cta { text-decoration: none; color: #000; border-bottom: 1px solid #000; font-size: 10px; }
+.demo-banner-close { background: none; border: none; cursor: pointer; color: #000; font-size: 16px; line-height: 1; padding: 0 4px; }
+
+/* ── ONBOARDING FORK ── */
+.fork-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 32px; }
+.fork-card { border: 1px solid var(--border); padding: 28px 24px; cursor: pointer; transition: all 0.15s; }
+.fork-card:hover { border-color: var(--muted); background: var(--bg2); }
+.fork-card.selected { border-color: var(--acid); background: var(--acid-dim); }
+.fork-card-icon { margin-bottom: 12px; color: var(--acid); }
+.fork-card-title { font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+.fork-card-desc { font-size: 12px; color: rgba(240,238,233,0.6); line-height: 1.6; }
+
+/* ── TOUR TOOLTIP ── */
+.tour-overlay { position: fixed; inset: 0; z-index: 500; pointer-events: none; }
+.tour-overlay.hidden { display: none !important; }
+.tour-spotlight { position: absolute; border-radius: 4px; border: 1px solid var(--border-acid); pointer-events: none; }
+.tour-tooltip {
+  position: absolute; background: var(--bg2); border: 1px solid var(--border-acid);
+  padding: 16px 20px; max-width: 300px; z-index: 501; pointer-events: all;
+  font-size: 13px; line-height: 1.6;
+}
+.tour-tooltip-title { font-weight: 700; margin-bottom: 6px; color: var(--acid); font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; }
+.tour-tooltip-desc { color: rgba(240,238,233,0.8); margin-bottom: 12px; }
+.tour-tooltip-nav { display: flex; align-items: center; justify-content: space-between; }
+.tour-step-dots { display: flex; gap: 4px; }
+.tour-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--steel); }
+.tour-dot.active { background: var(--acid); }
+.tour-btn { font-family: var(--mono); font-size: 10px; padding: 5px 12px; cursor: pointer; border: 1px solid var(--border); background: none; color: var(--white); transition: all 0.1s; }
+.tour-btn.primary { background: var(--acid); color: #000; border-color: var(--acid); }
+.tour-btn:hover { border-color: var(--muted); }
+.tour-btn.primary:hover { background: #cfff00; }
+
+/* ── BOTTOM NAV (mobile war room) ── */
+.bottom-nav {
+  display: none;
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 90;
+  background: var(--bg2); border-top: 1px solid var(--border);
+  height: 56px; align-items: stretch;
+}
+.bottom-nav-item {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 3px; font-family: var(--mono); font-size: 9px; letter-spacing: 0.05em;
+  color: var(--muted); cursor: pointer; background: none; border: none;
+  padding: 0; transition: color 0.15s; min-height: 44px;
+}
+.bottom-nav-item.active { color: var(--acid); }
+.bottom-nav-item i { width: 18px; height: 18px; }
+
+/* ── COMPANY URL LINK (sidebar) ── */
+.sidebar-company-url {
+  font-family: var(--mono); font-size: 9px; color: var(--muted); margin-top: 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  text-decoration: none; display: block; transition: color 0.15s;
+}
+.sidebar-company-url:hover { color: var(--acid); }
+
+/* ── DISCOVER BTN (sidebar) ── */
+.discover-btn {
+  width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px;
+  cursor: pointer; border-radius: 4px; font-size: 12px; color: var(--acid);
+  transition: all 0.1s; background: var(--acid-dim); border: 1px solid var(--border-acid);
+  font-family: inherit;
+}
+.discover-btn:hover { background: rgba(184,255,0,0.25); }
+
+/* ── RESPONSIVE ── */
+@media (max-width: 900px) {
+  #sidebar { width: 180px; min-width: 180px; }
+  .battle-grid { grid-template-columns: 1fr; }
+  .overview-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 768px) {
+  body { padding-bottom: 56px; }
+  #app { flex-direction: column; height: auto; overflow: visible; }
+  #sidebar { display: none; }
+  #main { overflow-y: visible; min-height: calc(100vh - 56px); }
+  .bottom-nav { display: flex; }
+  /* Mobile top header (replaces sidebar logo) */
+  .mobile-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px; background: var(--bg2); border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 50; flex-shrink: 0;
+  }
+  .mobile-header-logo { font-family: var(--mono); font-size: 10px; letter-spacing: 0.2em; color: var(--acid); text-transform: uppercase; }
+  .mobile-header-company { font-size: 13px; font-weight: 700; }
+  .mobile-header-actions { display: flex; gap: 8px; }
+  /* Onboarding / auth */
+  .onboarding-box { max-width: 100%; }
+  .fork-grid { grid-template-columns: 1fr; }
+  .auth-box { width: 100%; max-width: 100%; padding: 32px 24px; }
+  .auth-page { padding: 0; align-items: flex-start; }
+  /* Modals full-screen on mobile */
+  .modal-overlay { align-items: flex-end; }
+  .modal { width: 100%; max-height: 85vh; border-radius: 0; border-left: none; border-right: none; border-bottom: none; }
+  /* Tabs scroll horizontally */
+  .tabs { overflow-x: auto; padding: 0 16px; }
+  .tab { white-space: nowrap; flex-shrink: 0; }
+  /* Content padding */
+  .tab-content { padding: 16px; }
+  .main-topbar { padding: 12px 16px; }
+  /* Touch targets */
+  .btn { min-height: 44px; padding: 12px 20px; }
+  .competitor-item { min-height: 44px; }
+  .sidebar-action { min-height: 44px; }
+  /* Grid adjustments */
+  .geo-grid { grid-template-columns: 1fr 1fr; }
+  .candidate-grid { grid-template-columns: 1fr; }
+  .reviews-col { grid-template-columns: 1fr; }
+  .battle-grid { grid-template-columns: 1fr; }
+  .sources-grid { grid-template-columns: 1fr 1fr; }
+  .stat-row { flex-direction: column; gap: 8px; }
+  /* Log height */
+  .log-container { height: 300px; }
+  /* Overview cards */
+  .overview-grid { grid-template-columns: 1fr; }
+  /* Topbar actions wrap */
+  .main-topbar { flex-wrap: wrap; gap: 8px; }
+  .main-topbar > div:last-child { width: 100%; }
+}
+@media (max-width: 480px) {
+  .auth-box { padding: 24px 16px; }
+  .modal { max-height: 90vh; }
+  .tab-content { padding: 12px; }
+}
+
+/* ── BACK TO HOME ── */
+.back-home { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; color: var(--muted); text-decoration: none; margin-bottom: 24px; transition: color 0.15s; }
+.back-home:hover { color: var(--white); }
+
+/* ── PROFILE WARNING BANNER ── */
+.profile-warning { background: rgba(255,149,0,0.08); border: 1px solid rgba(255,149,0,0.25); padding: 12px 16px; margin-bottom: 20px; display: flex; align-items: center; gap: 12px; font-size: 12px; }
+.profile-warning-label { font-family: var(--mono); font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--amber); margin-bottom: 4px; }
+.profile-warning button { font-family: var(--mono); font-size: 10px; color: var(--amber); background: none; border: 1px solid rgba(255,149,0,0.3); padding: 4px 10px; cursor: pointer; white-space: nowrap; }
+.profile-warning button:hover { background: rgba(255,149,0,0.1); }
+
+/* ── REPORT ── */
+.report-section { margin-bottom: 32px; page-break-inside: avoid; }
+.report-section-title { font-family: var(--mono); font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--acid); margin-bottom: 16px; padding-bottom: 8px; border-bottom: 1px solid var(--border-acid); }
+.report-header { background: var(--bg2); border: 1px solid var(--border); padding: 24px; margin-bottom: 32px; }
+.report-header-name { font-size: 24px; font-weight: 800; margin-bottom: 4px; }
+.report-header-meta { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.report-summary { background: var(--bg2); border-left: 3px solid var(--acid); padding: 16px 20px; font-size: 14px; line-height: 1.8; margin-bottom: 32px; }
+.report-signal { margin-bottom: 16px; border: 1px solid var(--border); padding: 16px; page-break-inside: avoid; }
+.report-signal-header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.report-signal-title { font-size: 14px; font-weight: 700; }
+.report-signal-desc { font-size: 13px; color: rgba(240,238,233,0.8); line-height: 1.6; margin-bottom: 8px; }
+.report-signal-action { font-family: var(--mono); font-size: 11px; color: var(--acid); margin-top: 8px; }
+.report-signal-action::before { content: "SUGGESTED → "; }
+.report-print-btn { display: flex; align-items: center; gap: 8px; }
+
+/* ── DEPARTMENT BRIEFS ── */
+.briefs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 20px 0; }
+@media (max-width: 768px) { .briefs-grid { grid-template-columns: 1fr; } }
+.brief-card { background: var(--bg2); border: 1px solid var(--border); padding: 20px; border-top-width: 3px; }
+.brief-card.sales { border-top-color: #3b82f6; }
+.brief-card.product { border-top-color: var(--green); }
+.brief-card.marketing { border-top-color: #a855f7; }
+.brief-card.leadership { border-top-color: var(--amber); }
+.brief-card.customer_success { border-top-color: #06b6d4; }
+.brief-role-tag { font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 8px; }
+.brief-card.sales .brief-role-tag { color: #3b82f6; }
+.brief-card.product .brief-role-tag { color: var(--green); }
+.brief-card.marketing .brief-role-tag { color: #a855f7; }
+.brief-card.leadership .brief-role-tag { color: var(--amber); }
+.brief-card.customer_success .brief-role-tag { color: #06b6d4; }
+.brief-headline { font-size: 14px; font-weight: 700; margin-bottom: 14px; line-height: 1.4; }
+.brief-section-title { font-family: var(--mono); font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin: 14px 0 6px; }
+.brief-points { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.brief-points li { font-size: 13px; color: rgba(240,238,233,0.85); line-height: 1.5; padding-left: 14px; position: relative; }
+.brief-points li::before { content: "·"; position: absolute; left: 0; color: var(--muted); }
+.brief-talking-point { background: rgba(255,255,255,0.04); border-left: 2px solid var(--border); padding: 8px 12px; font-size: 13px; font-style: italic; line-height: 1.6; color: rgba(240,238,233,0.8); margin: 6px 0; }
+.brief-watch { font-size: 12px; color: var(--amber); line-height: 1.5; padding-left: 14px; position: relative; }
+.brief-watch::before { content: "⚠"; position: absolute; left: 0; font-style: normal; font-size: 10px; }
+.briefs-empty { text-align: center; padding: 60px 20px; color: var(--muted); }
+.briefs-empty p { margin: 0 0 16px; font-size: 14px; }
+.briefs-gen-btn { background: var(--acid); color: var(--bg); border: none; padding: 10px 20px; font-family: var(--mono); font-size: 13px; font-weight: 700; cursor: pointer; }
+.briefs-gen-btn:hover { opacity: 0.85; }
+.briefs-generating { text-align: center; padding: 40px 20px; color: var(--muted); font-size: 13px; }
+.briefs-ts { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 16px; }
+
+/* ── SELF-ANALYSIS PANEL ── */
+.self-analysis-box { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--border); }
+.self-analysis-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+.self-analysis-title { font-family: var(--mono); font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); }
+.self-analysis-ts { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+.self-analysis-cta { background: none; border: 1px solid var(--border); color: var(--muted); padding: 7px 14px; font-family: var(--mono); font-size: 11px; cursor: pointer; }
+.self-analysis-cta:hover { border-color: var(--acid); color: var(--acid); }
+.self-analysis-section { margin-bottom: 20px; }
+.self-analysis-section-label { font-size: 11px; font-family: var(--mono); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 10px; }
+.self-analysis-section-label.diff { color: var(--green); }
+.self-analysis-section-label.vuln { color: #f59e0b; }
+.self-analysis-section-label.moat { color: #3b82f6; }
+.self-analysis-items { display: flex; flex-wrap: wrap; gap: 6px; }
+.self-analysis-item { font-size: 12px; padding: 4px 10px; border-radius: 3px; line-height: 1.5; }
+.self-analysis-item.diff { background: rgba(110,231,183,0.1); color: var(--green); border: 1px solid rgba(110,231,183,0.2); }
+.self-analysis-item.vuln { background: rgba(245,158,11,0.08); color: #f59e0b; border: 1px solid rgba(245,158,11,0.2); }
+.self-analysis-item.moat { background: rgba(59,130,246,0.08); color: #3b82f6; border: 1px solid rgba(59,130,246,0.2); }
+.self-analysis-quote { font-size: 13px; line-height: 1.75; color: rgba(240,238,233,0.8); font-style: italic; border-left: 2px solid var(--acid); padding-left: 14px; margin-top: 20px; }
+.self-analysis-empty { font-size: 13px; color: var(--muted); line-height: 1.7; }
+
+/* ── KNOWLEDGE TRAIL ── */
+.knowledge-trail { margin-bottom: 24px; }
+.knowledge-trail-header { font-family: var(--mono); font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.knowledge-entry-card { background: var(--surface); border: 1px solid var(--border); padding: 14px 16px; margin-bottom: 10px; }
+.knowledge-entry-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.knowledge-entry-type { font-family: var(--mono); font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; padding: 2px 7px; border-radius: 2px; font-weight: 700; }
+.knowledge-type-insight { background: rgba(161,148,255,0.12); color: #a194ff; }
+.knowledge-type-pattern { background: rgba(59,130,246,0.12); color: #3b82f6; }
+.knowledge-type-opportunity { background: rgba(110,231,183,0.12); color: var(--green); }
+.knowledge-type-risk { background: rgba(255,59,48,0.12); color: var(--red); }
+.knowledge-entry-date { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+.knowledge-entry-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 6px; line-height: 1.4; }
+.knowledge-entry-body { font-size: 13px; line-height: 1.75; color: rgba(240,238,233,0.75); }
+
+/* ── EMAIL DIGEST SETTINGS ── */
+.digest-section { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--border); }
+.digest-status { font-size: 11px; color: var(--muted); font-family: var(--mono); margin-top: 6px; }
+
+/* ── PRINT MEDIA ── */
+@media print {
+  #sidebar, .bottom-nav, .main-topbar, .tabs, .progress-bar-wrap, .preloader, #demo-banner, .tour-overlay { display: none !important; }
+  #app { height: auto !important; overflow: visible !important; }
+  #main { overflow: visible !important; }
+  .tab-content { display: none !important; }
+  #tab-report { display: block !important; padding: 0 !important; }
+  body { background: #fff !important; color: #000 !important; min-height: auto; }
+  .report-header { background: #f5f5f5 !important; border-color: #ddd !important; }
+  .report-summary { background: #f9f9f9 !important; border-color: #aaa !important; }
+  .report-section-title { color: #333 !important; border-color: #ccc !important; }
+  .report-signal { border-color: #ddd !important; }
+  .report-signal-desc { color: #444 !important; }
+  .report-signal-action { color: #555 !important; }
+  .severity-badge { border: 1px solid #999 !important; }
+  .battle-section { border-color: #ddd !important; }
+  .battle-item { color: #333 !important; border-color: #eee !important; }
+  .signal-action { background: #f5f5f5 !important; border-color: #ccc !important; color: #333 !important; }
+  .tier-price { color: #333 !important; }
+  .report-print-btn { display: none !important; }
+  @page { margin: 2cm; }
+}
+</style>
+</head>
+<body>
+
+<!-- ── PRELOADER ── -->
+<div id="preloader">
+  <div class="preloader-logo">RivalHQ</div>
+  <div class="preloader-bar-track">
+    <div class="preloader-bar-fill"></div>
+  </div>
+</div>
+
+<!-- ── DEMO BANNER ── -->
+<div id="demo-banner" class="demo-banner hidden">
+  <span class="demo-banner-text">DEMO MODE — This is sample data from NimbleHR, a fictional company.</span>
+  <a href="index.html#/signup" class="demo-banner-cta">Sign up free →</a>
+  <button class="demo-banner-close" onclick="hideDemoBanner()">×</button>
+</div>
+
+<!-- ── TOUR OVERLAY ── -->
+<div id="tour-overlay" class="tour-overlay hidden"></div>
+<div id="toast-wrap" class="toast-wrap"></div>
+
+<!-- ── ADD COMPETITOR MODAL ── -->
+<div id="modal-overlay" class="modal-overlay hidden">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Add Competitor</span>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>Company Name</label>
+        <input id="m-name" type="text" placeholder="e.g. Salesforce" />
+      </div>
+      <div class="form-group">
+        <label>Base URL</label>
+        <input id="m-url" type="text" placeholder="https://salesforce.com" />
+      </div>
+      <div class="form-group">
+        <label>Data Sources</label>
+        <div class="sources-grid">
+          <label class="source-check"><input type="checkbox" value="pricing" checked> <span class="source-check-label">Pricing</span></label>
+          <label class="source-check"><input type="checkbox" value="jobs" checked> <span class="source-check-label">Jobs</span></label>
+          <label class="source-check"><input type="checkbox" value="changelog" checked> <span class="source-check-label">Changelog</span></label>
+          <label class="source-check"><input type="checkbox" value="blog" checked> <span class="source-check-label">Blog</span></label>
+          <label class="source-check"><input type="checkbox" value="news" checked> <span class="source-check-label">News</span></label>
+          <label class="source-check"><input type="checkbox" value="reddit"> <span class="source-check-label">Reddit</span></label>
+          <label class="source-check"><input type="checkbox" value="reviews_g2"> <span class="source-check-label">G2 Reviews</span></label>
+          <label class="source-check"><input type="checkbox" value="reviews_trustpilot"> <span class="source-check-label">Trustpilot</span></label>
+        </div>
+      </div>
+      <div id="modal-error" class="error-msg"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="submitAddCompetitor()">Add & Scan Now</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── BOTTOM NAV (mobile) ── -->
+<nav class="bottom-nav" id="bottom-nav">
+  <button class="bottom-nav-item active" id="bn-overview" onclick="showOverview();setBottomNav('overview')">
+    <i data-lucide="layout-dashboard"></i>Overview
+  </button>
+  <button class="bottom-nav-item" id="bn-add" onclick="openModal()">
+    <i data-lucide="plus-circle"></i>Add
+  </button>
+  <button class="bottom-nav-item" id="bn-discover" onclick="startDiscoverFromWarRoom()">
+    <i data-lucide="search"></i>Discover
+  </button>
+  <button class="bottom-nav-item" id="bn-settings" onclick="navigate('settings');setBottomNav('settings')">
+    <i data-lucide="settings"></i>Settings
+  </button>
+</nav>
+
+<!-- ── MAIN APP ── -->
+<div id="app">
+  <!-- Sidebar -->
+  <div id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-logo">RivalHQ</div>
+      <div id="sidebar-company" class="sidebar-company">Loading...</div>
+      <a id="sidebar-company-url" class="sidebar-company-url" href="#" target="_blank" rel="noopener"></a>
+    </div>
+    <div class="vs-divider">VS</div>
+    <div id="competitor-list" class="competitor-list"></div>
+    <div style="padding: 8px; display:flex; flex-direction:column; gap:6px;">
+      <button class="discover-btn" onclick="startDiscoverFromWarRoom()">
+        <i data-lucide="search" style="width:14px;height:14px"></i>Find more competitors
+      </button>
+      <button class="add-competitor-btn" onclick="openModal()">+ Add manually</button>
+    </div>
+    <div class="sidebar-footer">
+      <button class="sidebar-action" onclick="navigate('settings')"><i data-lucide="settings" style="width:14px;height:14px"></i> Settings</button>
+      <button class="sidebar-action" onclick="doLogout()"><i data-lucide="log-out" style="width:14px;height:14px"></i> Sign Out</button>
+    </div>
+  </div>
+
+  <!-- Main -->
+  <div id="main">
+    <!-- Content rendered here by JS -->
+  </div>
+</div>
+
+<!-- ── AUTH PAGES (injected by router) ── -->
+<script type="module">
+
+// ── State ──────────────────────────────────────────────────────
+let state = {
+  page: 'loading',
+  user: null,
+  company: null,
+  competitors: [],
+  activeCompetitorId: null,
+  scans: {},          // competitorId → scan
+  retryingSynthesis: new Set(),
+  activeScan: null,   // current scan job
+  eventSource: null,
+  activeTab: 'intelligence',
+  warroom: null,
+  marketAnalysis: null,
+  knowledge: {},       // competitorId → KnowledgeEntry[]
+  signupStep: 1,
+  discovery: {        // onboarding state
+    sessionId: null,
+    candidates: [],
+    selected: new Set(),
+    assessment: null,
+    geography: 'national',
+    description: '',
+    contextText: null,
+  },
+  selfBaseline: {
+    inFlight: false,
+    lastScanId: null,
+    lastStartedAt: null,
+  },
+};
+
+function hasSelfBaseline() {
+  return !!state.company?.self_analysis;
+}
+
+async function ensureSelfBaselineAuto() {
+  if (IS_DEMO) return;
+  if (!state.company) return;
+  if (hasSelfBaseline()) return;
+  if (state.selfBaseline.inFlight) return;
+
+  const own = state.competitors.find(c => isMyCompanyCompetitor(c));
+  const ownScan = own ? state.scans[own.id] : null;
+  if (ownScan && (ownScan.status === 'running' || ownScan.status === 'queued')) {
+    state.selfBaseline.inFlight = true;
+    pollSelfBaseline(own.id);
+    return;
+  }
+
+  await analyzeMyCompany({ focus: false, silent: true, reason: 'auto-baseline' });
+}
+
+function clearOverlays() {
+  const tour = document.getElementById('tour-overlay');
+  if (tour) {
+    tour.classList.add('hidden');
+    tour.innerHTML = '';
+  }
+  document.getElementById('modal-overlay')?.classList.add('hidden');
+  document.getElementById('pricing-modal')?.classList.add('hidden');
+}
+
+function syncDemoBannerOffset() {
+  const banner = document.getElementById('demo-banner');
+  const isVisible = !!banner && !banner.classList.contains('hidden');
+  const offset = isVisible ? Math.ceil(banner.getBoundingClientRect().height) : 0;
+  document.documentElement.style.setProperty('--demo-banner-offset', `${offset}px`);
+}
+
+window.hideDemoBanner = function() {
+  document.getElementById('demo-banner')?.classList.add('hidden');
+  syncDemoBannerOffset();
+};
+
+window.addEventListener('resize', syncDemoBannerOffset);
+
+// ── API ────────────────────────────────────────────────────────
+async function api(method, path, body) {
+  const opts = { method, credentials: 'include', headers: {} };
+  if (body) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+  try {
+    const res = await fetch('/api' + path, opts);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok && res.status >= 500) {
+      showToast('Server error. Please retry in a moment.', 'error');
+      logClient('error', 'api', 'Server API error', { path, method, status: res.status, data });
+    }
+    return { ok: res.ok, status: res.status, data };
+  } catch (err) {
+    showToast('Network issue. Check connection and retry.', 'error');
+    logClient('error', 'api', 'Network API error', { path, method, error: String(err) });
+    return { ok: false, status: 0, data: { error: 'network_error' } };
+  }
+}
+
+function showToast(message, level = 'info') {
+  const wrap = document.getElementById('toast-wrap');
+  if (!wrap) return;
+  const toast = document.createElement('div');
+  toast.className = `toast ${level}`;
+  toast.innerHTML = `<span class="toast-dot"></span><span>${esc(message)}</span>`;
+  wrap.appendChild(toast);
+  setTimeout(() => {
+    toast.remove();
+  }, 4500);
+}
+
+function logClient(level, category, message, payload) {
+  fetch('/api/client-logs', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      level,
+      category,
+      route: window.location.hash || '#/warroom',
+      message,
+      payload,
+    }),
+  }).catch(() => {});
+}
+
+// ── Hash Router ────────────────────────────────────────────────
+function currentHash() {
+  const h = window.location.hash.replace(/^#\/?/, '').toLowerCase();
+  return h || 'warroom';
+}
+
+function setHash(route) {
+  history.replaceState(null, '', '/#/' + route);
+}
+
+async function init() {
+  const hash = currentHash();
+  logClient('info', 'flow', 'Route init', { hash });
+
+  // Show auth pages immediately without checking session (for speed)
+  if (hash === 'login') { renderLogin(); return; }
+  if (hash === 'signup') { renderSignup(); return; }
+  if (hash === 'onboarding') {
+    // Need session to onboard
+    const s = await fetch('/api/auth/get-session', { credentials: 'include' });
+    const sd = await s.json().catch(() => null);
+    if (!sd?.user) { renderLogin(); return; }
+    state.user = sd.user;
+    renderOnboarding(1);
+    return;
+  }
+
+  // For all other routes, verify session first
+  const session = await fetch('/api/auth/get-session', { credentials: 'include' });
+  const sessionData = await session.json().catch(() => null);
+
+  if (!sessionData?.user) {
+    renderLogin();
+    return;
+  }
+
+  state.user = sessionData.user;
+  const me = await api('GET', '/me');
+
+  if (!me.ok || !me.data.company) {
+    renderSignup();
+    return;
+  }
+
+  state.company = me.data.company;
+  await loadWarRoom();
+  void ensureSelfBaselineAuto();
+
+  // If no competitors yet, go to onboarding instead of empty war room
+  if (state.competitors.length === 0 && hash !== 'warroom') {
+    renderOnboarding(1);
+    return;
+  }
+
+  // Handle direct deep-link to settings (e.g. from email digest footer)
+  if (hash === 'settings') {
+    renderWarRoom();
+    setTimeout(() => renderSettings(), 0);
+    return;
+  }
+
+  renderWarRoom();
+}
+
+// Re-route when browser back/forward is used
+window.addEventListener('hashchange', () => init());
+window.addEventListener('error', (event) => {
+  const msg = event?.error?.message || event?.message || 'Unknown UI error';
+  showToast('Something went wrong. We logged it.', 'error');
+  logClient('error', 'ui', msg, {
+    filename: event?.filename,
+    lineno: event?.lineno,
+    colno: event?.colno,
+  });
+});
+window.addEventListener('unhandledrejection', (event) => {
+  const reason = event?.reason?.message || String(event?.reason || 'Unhandled promise rejection');
+  showToast('Unexpected error occurred. Please retry.', 'error');
+  logClient('error', 'promise', reason, {});
+});
+
+function navigate(page) {
+  if (page === 'settings') { setHash('settings'); renderSettings(); return; }
+}
+
+// ── Login ──────────────────────────────────────────────────────
+function renderLogin() {
+  setHash('login');
+  document.body.innerHTML = `
+  <div class="auth-page">
+    <div class="auth-box">
+      <a href="webstalker.html" class="back-home">← Back to home</a>
+      <div class="auth-logo">RivalHQ</div>
+      <div class="auth-title">Sign in</div>
+      <div class="auth-sub">Access your war room</div>
+      <button class="btn-google" onclick="window.location.href='/api/auth/signin/google'">
+        <svg width="16" height="16" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+        Continue with Google
+      </button>
+      <div class="or-divider">or</div>
+      <div class="form-group"><label>Email</label><input id="l-email" type="email" placeholder="you@company.com" /></div>
+      <div class="form-group"><label>Password</label><input id="l-pass" type="password" placeholder="••••••••" /></div>
+      <div id="l-error" class="error-msg"></div>
+      <button class="btn btn-primary btn-full" style="margin-top:16px" onclick="doLogin()">Sign in →</button>
+      <div style="margin-top:16px;text-align:center;font-size:12px;color:var(--muted)">
+        No account? <a href="/#/signup" class="auth-link" onclick="event.preventDefault();renderSignup()">Sign up free</a>
+      </div>
+    </div>
+  </div>`;
+  document.getElementById('l-email').addEventListener('keydown', e => e.key === 'Enter' && doLogin());
+  document.getElementById('l-pass').addEventListener('keydown', e => e.key === 'Enter' && doLogin());
+}
+
+window.doLogin = async function() {
+  const email = document.getElementById('l-email').value;
+  const pass = document.getElementById('l-pass').value;
+  const res = await fetch('/api/auth/sign-in/email', {
+    method: 'POST', credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password: pass }),
+  });
+  if (!res.ok) {
+    document.getElementById('l-error').textContent = 'Invalid email or password';
+    return;
+  }
+  await init();
+};
+
+// ── Signup (2-step) ────────────────────────────────────────────
+let signupData = {};
+
+function renderSignup(step = 1) {
+  setHash('signup');
+  if (step === 1) {
+    document.body.innerHTML = `
+    <div class="auth-page">
+      <div class="auth-box">
+        <a href="webstalker.html" class="back-home">← Back to home</a>
+        <div class="auth-logo">RivalHQ</div>
+        <div class="auth-step-indicator">
+          <div class="auth-step-dot active"></div><div class="auth-step-dot"></div>
+        </div>
+        <div class="auth-title">Create account</div>
+        <div class="auth-sub">Step 1 of 2 — Your account</div>
+        <button class="btn-google" onclick="window.location.href='/api/auth/signin/google'">
+          <svg width="16" height="16" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+          Continue with Google
+        </button>
+        <div class="or-divider">or</div>
+        <div class="form-group"><label>Full Name</label><input id="s-name" type="text" placeholder="Jane Smith" /></div>
+        <div class="form-group"><label>Email</label><input id="s-email" type="email" placeholder="jane@company.com" /></div>
+        <div class="form-group"><label>Password</label><input id="s-pass" type="password" placeholder="Min 8 characters" /></div>
+        <div id="s-error" class="error-msg"></div>
+        <button class="btn btn-primary btn-full" style="margin-top:16px" onclick="signupStep1()">Continue →</button>
+        <div style="margin-top:16px;text-align:center;font-size:12px;color:var(--muted)">
+          Have an account? <a href="/#/login" class="auth-link" onclick="event.preventDefault();renderLogin()">Sign in</a>
+        </div>
+      </div>
+    </div>`;
+  } else {
+    document.body.innerHTML = `
+    <div class="auth-page">
+      <div class="auth-box">
+        <div class="auth-logo">RivalHQ</div>
+        <div class="auth-step-indicator">
+          <div class="auth-step-dot"></div><div class="auth-step-dot active"></div>
+        </div>
+        <div class="auth-title">Your company</div>
+        <div class="auth-sub">Step 2 of 2 — Tell us who you are</div>
+        <div class="form-group"><label>Company Name</label><input id="c-name" type="text" placeholder="Acme Corp" /></div>
+        <div class="form-group"><label>Company URL</label><input id="c-url" type="text" placeholder="https://acme.com" /></div>
+        <div class="form-group"><label>What you do</label><textarea id="c-desc" placeholder="We are a B2B SaaS CRM for small businesses..."></textarea></div>
+        <div class="form-group"><label>Target Market</label><input id="c-market" type="text" placeholder="SMB, 10-100 employees" /></div>
+        <div class="form-group"><label>Your Key Strengths (comma-separated)</label><input id="c-strengths" type="text" placeholder="pricing, support, UX" /></div>
+        <div id="c-error" class="error-msg"></div>
+        <button class="btn btn-primary btn-full" style="margin-top:16px" onclick="signupStep2()">Launch War Room →</button>
+      </div>
+    </div>`;
+  }
+}
+
+window.renderSignup = renderSignup;
+
+window.signupStep1 = async function() {
+  const name = document.getElementById('s-name').value;
+  const email = document.getElementById('s-email').value;
+  const password = document.getElementById('s-pass').value;
+  if (!name || !email || password.length < 8) {
+    document.getElementById('s-error').textContent = 'Please fill all fields (min 8 char password)';
+    return;
+  }
+  const res = await fetch('/api/auth/sign-up/email', {
+    method: 'POST', credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, email, password }),
+  });
+  if (!res.ok) {
+    const d = await res.json().catch(() => ({}));
+    document.getElementById('s-error').textContent = d.message ?? 'Signup failed';
+    return;
+  }
+  signupData = { name, email, password };
+  renderSignup(2);
+};
+
+window.signupStep2 = async function() {
+  const company_name = document.getElementById('c-name').value;
+  const company_url = document.getElementById('c-url').value;
+  const description = document.getElementById('c-desc').value;
+  const target_market = document.getElementById('c-market').value;
+  const strengthsRaw = document.getElementById('c-strengths').value;
+  const key_strengths = strengthsRaw.split(',').map(s => s.trim()).filter(Boolean);
+
+  if (!company_name || !company_url || description.length < 10) {
+    document.getElementById('c-error').textContent = 'Please fill all required fields';
+    return;
+  }
+
+  const res = await api('POST', '/setup', {
+    org_name: company_name, company_name, company_url, description, target_market, key_strengths
+  });
+  if (!res.ok) {
+    document.getElementById('c-error').textContent = JSON.stringify(res.data.error ?? 'Setup failed');
+    return;
+  }
+  state.company = res.data.company;
+  // Store description for discovery
+  state.discovery.description = description;
+  renderOnboarding(1);
+};
+
+// ── Onboarding ─────────────────────────────────────────────────
+
+function obProgress(step) {
+  const steps = [
+    { label: '01 About You' },
+    { label: '02 Finding' },
+    { label: '03 Select' },
+    { label: '04 Landscape' },
+  ];
+  return `<div class="onboarding-progress">
+    ${steps.map((s, i) => {
+      const n = i + 1;
+      const cls = n < step ? 'done' : n === step ? 'active' : '';
+      return `
+        ${i > 0 ? '<div class="ob-step-line"></div>' : ''}
+        <div class="ob-step ${cls}">
+          <div class="ob-step-num">${n < step ? '✓' : n}</div>
+          <span>${s.label}</span>
+        </div>`;
+    }).join('')}
+  </div>`;
+}
+
+function renderOnboarding(step) {
+  setHash('onboarding');
+  if (step === 1) renderOnboardingStep1();
+  else if (step === 2) renderOnboardingStep2();
+  else if (step === 3) renderOnboardingStep3();
+  else if (step === 4) renderOnboardingStep4();
+}
+
+window.renderOnboarding = renderOnboarding;
+
+// ── Onboarding Step 1: About You ─────────────────────────────
+
+function renderOnboardingStep1() {
+  document.body.innerHTML = `
+  <div class="onboarding-page">
+    <div class="onboarding-box">
+      <div class="onboarding-logo">RivalHQ</div>
+      ${obProgress(1)}
+      <div class="ob-heading">Tell us about your company</div>
+      <div class="ob-sub">The more you share, the smarter your war room</div>
+
+      <div class="form-group">
+        <label>What does your company do?</label>
+        <textarea id="ob-desc" style="min-height:120px" placeholder="We make inventory management software for restaurants in South India. We help them track stock, reduce waste, and manage suppliers...">${esc(state.discovery.description ?? '')}</textarea>
+      </div>
+
+      <div class="form-group">
+        <label>Your website (optional)</label>
+        <input id="ob-url" type="text" placeholder="https://yourcompany.com" value="${esc(state.company?.url ?? '')}" />
+      </div>
+
+      <div class="form-group">
+        <label>Where do you operate?</label>
+        <div class="geo-grid">
+          ${[
+            { id: 'local', icon: '<i data-lucide="map-pin" style="width:20px;height:20px;color:var(--acid)"></i>', label: 'Local', sub: 'One city or region' },
+            { id: 'national', icon: '<i data-lucide="map" style="width:20px;height:20px;color:var(--acid)"></i>', label: 'National', sub: 'One country' },
+            { id: 'regional', icon: '<i data-lucide="globe-2" style="width:20px;height:20px;color:var(--acid)"></i>', label: 'Regional', sub: 'Multiple countries' },
+            { id: 'global', icon: '<i data-lucide="globe" style="width:20px;height:20px;color:var(--acid)"></i>', label: 'Global', sub: 'Worldwide' },
+          ].map(g => `
+            <div class="geo-card ${state.discovery.geography === g.id ? 'selected' : ''}" onclick="selectGeo('${g.id}')">
+              <div class="geo-card-icon" style="display:flex;align-items:center">${g.icon}</div>
+              <div class="geo-card-text">
+                <div class="geo-card-label">${g.label}</div>
+                <div class="geo-card-sub">${g.sub}</div>
+              </div>
+            </div>`).join('')}
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Upload context (optional)</label>
+        <div class="upload-zone" id="upload-zone" onclick="document.getElementById('ob-file').click()">
+          <input type="file" id="ob-file" accept=".pdf,.txt,.docx" style="display:none" onchange="handleFileUpload(this)">
+          <div class="upload-label" id="upload-label">Drag & drop or <span>browse</span> — PDF, TXT, DOCX<br><small style="color:var(--steel)">Pitch deck, one-pager, or product doc</small></div>
+        </div>
+      </div>
+
+      <div id="ob1-error" class="error-msg"></div>
+      <button class="btn btn-primary" style="width:100%;padding:14px" onclick="obStep1Next()">Find my competitors →</button>
+      <div style="text-align:center;margin-top:12px;font-family:var(--mono);font-size:10px;color:var(--muted)">Takes 30–60 seconds</div>
+    </div>
+  </div>`;
+}
+
+window.selectGeo = function(id) {
+  state.discovery.geography = id;
+  document.querySelectorAll('.geo-card').forEach(c => c.classList.remove('selected'));
+  document.querySelectorAll('.geo-card').forEach(c => {
+    if (c.getAttribute('onclick') === `selectGeo('${id}')`) c.classList.add('selected');
+  });
+};
+
+window.handleFileUpload = function(input) {
+  const file = input.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    state.discovery.contextText = e.target.result?.toString() ?? null;
+    const zone = document.getElementById('upload-zone');
+    const label = document.getElementById('upload-label');
+    if (zone) zone.classList.add('has-file');
+    if (label) label.textContent = '✓ ' + file.name;
+  };
+  reader.readAsText(file);
+};
+
+window.obStep1Next = function() {
+  const desc = document.getElementById('ob-desc').value.trim();
+  if (desc.length < 10) {
+    document.getElementById('ob1-error').textContent = 'Please describe your company (at least 10 characters)';
+    return;
+  }
+  state.discovery.description = desc;
+  const url = document.getElementById('ob-url')?.value?.trim();
+  if (url) state.company = { ...state.company, url };
+  renderOnboardingFork();
+};
+
+// ── Onboarding Fork: Path A vs Path B ───────────────────────────
+
+function renderOnboardingFork() {
+  document.body.innerHTML = `
+  <div class="onboarding-page">
+    <div class="onboarding-box">
+      <div class="onboarding-logo">RivalHQ</div>
+      ${obProgress(2)}
+      <div class="ob-heading">How do you want to add competitors?</div>
+      <div class="ob-sub">Choose what fits your situation</div>
+      <div class="fork-grid">
+        <div class="fork-card" id="fork-a" onclick="selectFork('a')">
+          <div class="fork-card-icon"><i data-lucide="link" style="width:24px;height:24px"></i></div>
+          <div class="fork-card-title">I know my competitors</div>
+          <div class="fork-card-desc">I already know who I compete with — I'll add their URLs directly and skip the search.</div>
+        </div>
+        <div class="fork-card" id="fork-b" onclick="selectFork('b')">
+          <div class="fork-card-icon"><i data-lucide="search" style="width:24px;height:24px"></i></div>
+          <div class="fork-card-title">Help me find them</div>
+          <div class="fork-card-desc">I'm not sure who I compete with — deploy AI agents to search Google and find them for me.</div>
+        </div>
+      </div>
+      <div id="fork-error" class="error-msg"></div>
+      <button class="btn btn-primary" style="width:100%;padding:14px" id="fork-next" onclick="forkNext()" disabled>
+        Continue →
+      </button>
+    </div>
+  </div>`;
+
+  if (window.lucide) lucide.createIcons();
+}
+
+let selectedFork = null;
+
+window.selectFork = function(path) {
+  selectedFork = path;
+  document.querySelectorAll('.fork-card').forEach(c => c.classList.remove('selected'));
+  document.getElementById('fork-' + path)?.classList.add('selected');
+  const btn = document.getElementById('fork-next');
+  if (btn) btn.disabled = false;
+};
+
+window.forkNext = function() {
+  if (!selectedFork) return;
+  if (selectedFork === 'a') {
+    // Path A: skip discovery, go straight to manual competitor add (step 3 with no candidates)
+    state.discovery.candidates = [];
+    renderOnboardingStep3();
+  } else {
+    // Path B: run AI discovery
+    renderOnboardingStep2();
+  }
+};
+
+// ── Onboarding Step 2: Finding Competitors ────────────────────
+
+const DISCOVERY_MESSAGES = [
+  'Scanning Google for similar products...',
+  'Checking competitor websites...',
+  'Analyzing search results...',
+  'Identifying relevant companies...',
+  'Classifying by similarity...',
+  'Cross-referencing market segments...',
+  'Filtering directory noise...',
+  'Almost done...',
+];
+
+function renderOnboardingStep2() {
+  document.body.innerHTML = `
+  <div class="onboarding-page">
+    <div class="onboarding-box">
+      <div class="onboarding-logo">RivalHQ</div>
+      ${obProgress(2)}
+      <div class="ob-heading">Finding your competitors</div>
+      <div class="ob-sub">Deploying AI agents to scan the web...</div>
+
+      <div class="discovery-loader">
+        <div class="discovery-step-row" id="ds-1">
+          <div class="ds-icon ds-running">◌</div>
+          <div class="ds-text active">Analyzing your company...</div>
+        </div>
+        <div class="discovery-step-row" id="ds-2">
+          <div class="ds-icon ds-waiting">○</div>
+          <div class="ds-text">Generating search strategy...</div>
+        </div>
+        <div class="discovery-step-row" id="ds-3">
+          <div class="ds-icon ds-waiting">○</div>
+          <div class="ds-text">Searching the web...</div>
+        </div>
+        <div class="discovery-step-row" id="ds-4">
+          <div class="ds-icon ds-waiting">○</div>
+          <div class="ds-text">Classifying results...</div>
+        </div>
+        <div class="discovery-message" id="discovery-msg">Starting...</div>
+      </div>
+
+      <div class="discovery-timeout" id="discovery-timeout">
+        This is taking longer than usual —
+        you can also <a onclick="skipToStep3()">add competitors manually →</a>
+      </div>
+    </div>
+  </div>`;
+
+  runDiscovery();
+}
+
+function setDiscoveryStep(n) {
+  for (let i = 1; i <= 4; i++) {
+    const row = document.getElementById(`ds-${i}`);
+    if (!row) continue;
+    const icon = row.querySelector('.ds-icon');
+    const text = row.querySelector('.ds-text');
+    if (i < n) {
+      icon.className = 'ds-icon ds-done'; icon.textContent = '✓';
+      text.className = 'ds-text done';
+    } else if (i === n) {
+      icon.className = 'ds-icon ds-running'; icon.textContent = '◌';
+      text.className = 'ds-text active';
+    } else {
+      icon.className = 'ds-icon ds-waiting'; icon.textContent = '○';
+      text.className = 'ds-text';
+    }
+  }
+}
+
+async function runDiscovery() {
+  let msgIdx = 0;
+  const msgEl = document.getElementById('discovery-msg');
+  const msgInterval = setInterval(() => {
+    if (msgEl) msgEl.textContent = DISCOVERY_MESSAGES[msgIdx % DISCOVERY_MESSAGES.length];
+    msgIdx++;
+  }, 3000);
+
+  const timeoutTimer = setTimeout(() => {
+    const el = document.getElementById('discovery-timeout');
+    if (el) el.style.display = 'block';
+  }, 45000);
+
+  setDiscoveryStep(1);
+  await new Promise(r => setTimeout(r, 800));
+  setDiscoveryStep(2);
+
+  try {
+    const res = await api('POST', '/discovery/start', {
+      company_description: state.discovery.description,
+      geography: state.discovery.geography,
+      context_text: state.discovery.contextText ?? undefined,
+    });
+
+    setDiscoveryStep(3);
+    await new Promise(r => setTimeout(r, 600));
+    setDiscoveryStep(4);
+    await new Promise(r => setTimeout(r, 400));
+
+    clearInterval(msgInterval);
+    clearTimeout(timeoutTimer);
+
+    if (res.ok) {
+      showToast('Market analysis requires 2+ completed competitor scans.', 'warn');
+      logClient('warn', 'market', 'Market synthesis trigger rejected', { response: res.data });
+      state.discovery.candidates = res.data.candidates ?? [];
+    }
+  } catch(e) {
+    clearInterval(msgInterval);
+    clearTimeout(timeoutTimer);
+    state.discovery.candidates = [];
+  }
+
+  renderOnboardingStep3();
+}
+
+window.skipToStep3 = function() {
+  state.discovery.candidates = [];
+  renderOnboardingStep3();
+};
+
+// ── Onboarding Step 3: Select Competitors ────────────────────
+
+function renderOnboardingStep3() {
+  const candidates = state.discovery.candidates ?? [];
+
+  document.body.innerHTML = `
+  <div class="onboarding-page">
+    <div class="onboarding-box">
+      <div class="onboarding-logo">RivalHQ</div>
+      ${obProgress(3)}
+      <div class="ob-heading">
+        ${candidates.length > 0 ? `We found ${candidates.length} companies in your space` : 'Add your competitors'}
+      </div>
+      <div class="ob-sub">Select the ones you actually compete with</div>
+
+      <div class="candidate-grid" id="candidate-grid">
+        ${candidates.map(c => candidateCardHtml(c)).join('')}
+      </div>
+
+      <div style="margin-bottom:8px;font-family:var(--mono);font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted)">
+        ${candidates.length > 0 ? "Don't see a competitor? Add manually:" : "Add competitors by URL:"}
+      </div>
+      <div class="manual-add-row">
+        <input id="manual-url" type="text" placeholder="https://competitor.com" />
+        <button class="btn btn-ghost" onclick="addManualCandidate()">+ Add</button>
+      </div>
+
+      <div class="candidate-count">Selected: <span id="selected-count">0</span> competitor${state.discovery.selected.size !== 1 ? 's' : ''}</div>
+
+      <button class="btn btn-primary" style="width:100%;padding:14px" id="ob3-next"
+        onclick="obStep3Next()" disabled>Analyze my landscape →</button>
+      <button class="btn btn-ghost" style="width:100%;margin-top:8px" onclick="skipToWarRoom()">
+        Skip — go to war room
+      </button>
+    </div>
+  </div>`;
+
+  updateSelectedCount();
+}
+
+function candidateCardHtml(c) {
+  const simClass = `sim-${c.similarity}`;
+  const simLabel = c.similarity.toUpperCase();
+  const isSelected = state.discovery.selected.has(c.url);
+  return `
+    <div class="candidate-card ${isSelected ? 'selected' : ''}" onclick="toggleCandidate('${esc(c.url)}')">
+      <div class="candidate-check">${isSelected ? '✓' : ''}</div>
+      <div class="candidate-name">${esc(c.company_name)}</div>
+      <div class="candidate-url">${esc(c.url)}</div>
+      <div class="candidate-desc">${esc(c.description)}</div>
+      <span class="similarity-badge ${simClass}">${simLabel}</span>
+      ${c.reason ? `<div class="candidate-reason">${esc(c.reason)}</div>` : ''}
+    </div>`;
+}
+
+window.toggleCandidate = function(url) {
+  if (state.discovery.selected.has(url)) {
+    state.discovery.selected.delete(url);
+  } else {
+    state.discovery.selected.add(url);
+  }
+  // Re-render grid to reflect selection
+  const grid = document.getElementById('candidate-grid');
+  const all = state.discovery.candidates ?? [];
+  if (grid) grid.innerHTML = all.map(c => candidateCardHtml(c)).join('');
+  updateSelectedCount();
+};
+
+function updateSelectedCount() {
+  const count = state.discovery.selected.size;
+  const el = document.getElementById('selected-count');
+  if (el) el.textContent = count;
+  const btn = document.getElementById('ob3-next');
+  if (btn) btn.disabled = count === 0;
+}
+
+window.addManualCandidate = function() {
+  const input = document.getElementById('manual-url');
+  const url = input?.value?.trim();
+  if (!url) return;
+
+  const domain = url.replace(/^https?:\/\//, '').replace(/\/.*/, '').replace(/^www\./, '');
+  const name = domain.split('.')[0]?.replace(/-/g, ' ') ?? domain;
+  const candidate = {
+    company_name: name.charAt(0).toUpperCase() + name.slice(1),
+    url: url.startsWith('http') ? url : 'https://' + url,
+    description: 'Manually added',
+    similarity: 'direct',
+    reason: 'Added by you',
+  };
+
+  if (!state.discovery.candidates) state.discovery.candidates = [];
+  state.discovery.candidates.push(candidate);
+  state.discovery.selected.add(candidate.url);
+
+  const grid = document.getElementById('candidate-grid');
+  if (grid) grid.innerHTML = state.discovery.candidates.map(c => candidateCardHtml(c)).join('');
+  if (input) input.value = '';
+  updateSelectedCount();
+};
+
+window.obStep3Next = async function() {
+  if (state.discovery.selected.size === 0) return;
+  renderOnboardingStep4Loading();
+
+  const selected_urls = [...state.discovery.selected];
+  const res = await api('POST', '/discovery/assess', {
+    session_id: state.discovery.sessionId ?? '00000000-0000-0000-0000-000000000000',
+    selected_urls,
+  });
+
+  if (res.ok) {
+    state.discovery.assessment = res.data.assessment;
+    // Refresh competitors
+    const compsRes = await api('GET', '/competitors');
+    if (compsRes.ok) state.competitors = compsRes.data.competitors ?? [];
+  }
+
+  renderOnboardingStep4();
+};
+
+window.skipToWarRoom = async function() {
+  await loadWarRoom();
+  renderWarRoom();
+};
+
+function renderOnboardingStep4Loading() {
+  document.body.innerHTML = `
+  <div class="onboarding-page">
+    <div class="onboarding-box">
+      <div class="onboarding-logo">RivalHQ</div>
+      ${obProgress(4)}
+      <div class="ob-heading">Analyzing your landscape</div>
+      <div class="ob-sub">Claude is studying your competitive position...</div>
+      <div style="text-align:center;padding:60px 0;font-family:var(--mono);font-size:12px;color:var(--acid)">
+        ◌ Ranking competitors...<br><br>
+        <span style="color:var(--muted);font-size:10px">This takes 10–20 seconds</span>
+      </div>
+    </div>
+  </div>`;
+}
+
+// ── Onboarding Step 4: Landscape ─────────────────────────────
+
+function renderOnboardingStep4() {
+  const a = state.discovery.assessment;
+  if (!a) {
+    // No assessment — go straight to war room
+    loadWarRoom().then(() => renderWarRoom());
+    return;
+  }
+
+  const posClass = `pos-${a.position}`;
+  const planPrices = { starter: '$99/mo', growth: '$299/mo', enterprise: 'Custom pricing' };
+  const planPrice = planPrices[a.recommended_plan] ?? '';
+
+  // Sort ranking: user company last if tied, otherwise by rank
+  const ranking = [...(a.domain_ranking ?? [])].sort((x, y) => x.rank - y.rank);
+  const userEntry = ranking.find(r => r.is_user_company);
+  const userRank = userEntry?.rank ?? '?';
+
+  document.body.innerHTML = `
+  <div class="onboarding-page">
+    <div class="onboarding-box">
+      <div class="onboarding-logo">RivalHQ</div>
+      ${obProgress(4)}
+      <div class="ob-heading">Your competitive landscape</div>
+      <div class="ob-sub">Here's where you stand today</div>
+
+      <!-- Market card -->
+      <div class="landscape-market-card">
+        <div class="lm-eyebrow">Your Market</div>
+        <div class="lm-title">${esc(a.market_label)}</div>
+        <div class="lm-intensity">
+          <div class="lm-intensity-label">Competitive Intensity</div>
+          <div class="lm-bar-track">
+            <div class="lm-bar-fill" style="width:${a.crowding_score * 10}%"></div>
+          </div>
+          <div class="lm-score">${a.crowding_score}/10</div>
+        </div>
+        <div class="lm-position-badge ${posClass}">${a.position.toUpperCase()}</div>
+        <div class="lm-desc">${esc(a.position_description)}</div>
+      </div>
+
+      <!-- Domain ranking -->
+      <div class="ranking-section">
+        <div class="ranking-title">Domain Ranking</div>
+        ${ranking.map(r => `
+          <div class="rank-row ${r.is_user_company ? 'you' : ''}">
+            <div class="rank-num">${r.rank}.</div>
+            <div class="rank-name">${esc(r.is_user_company ? '→ ' + r.company_name : r.company_name)}</div>
+            <div class="rank-bar-track">
+              <div class="rank-bar-fill" style="width:${r.relative_strength}%"></div>
+            </div>
+            <div class="rank-label strength-${r.strength_label}">${r.strength_label}</div>
+          </div>`).join('')}
+      </div>
+
+      <!-- Plan recommendation -->
+      <div class="plan-rec-card">
+        <div class="plan-rec-eyebrow">Recommended for you</div>
+        <div class="plan-rec-name">${a.recommended_plan.charAt(0).toUpperCase() + a.recommended_plan.slice(1)} Plan</div>
+        <div class="plan-rec-price">${planPrice}</div>
+        <div class="plan-rec-reason">${esc(a.recommendation_reason)}</div>
+        <div class="plan-rec-trigger">${esc(a.upgrade_trigger)}</div>
+        <div class="plan-rec-actions">
+          <button class="btn btn-primary" style="flex:1;padding:12px" onclick="goToWarRoom()">
+            Launch War Room →
+          </button>
+          <button class="btn btn-ghost" onclick="showPricingModal()">See all plans</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pricing modal -->
+  <div id="pricing-modal" class="modal-overlay hidden">
+    <div class="modal" style="width:560px;max-width:95vw">
+      <div class="modal-header">
+        <span class="modal-title">Plans</span>
+        <button class="modal-close" onclick="hidePricingModal()">×</button>
+      </div>
+      <div class="modal-body">
+        ${renderPricingTable()}
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" onclick="goToWarRoom()">Launch War Room →</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderPricingTable() {
+  return `
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+      ${[
+        { id:'starter', name:'Starter', price:'$99/mo', items:['3 competitors','5 sources','Weekly scans','Battle cards','90-day history','PDF export','1 seat'] },
+        { id:'growth', name:'Growth', price:'$299/mo', items:['10 competitors','8 sources','Daily scans','Unlimited history','Slack alerts','5 seats','Context docs'] },
+        { id:'enterprise', name:'Enterprise', price:'Custom', items:['Unlimited competitors','All sources','Real-time scans','Unlimited seats','SSO','CRM integrations','SLA guarantee'] },
+      ].map(p => `
+        <div style="border:1px solid var(--border);padding:16px;${state.discovery.assessment?.recommended_plan === p.id ? 'border-color:var(--acid);' : ''}">
+          ${state.discovery.assessment?.recommended_plan === p.id ? '<div style="font-family:var(--mono);font-size:8px;color:var(--acid);letter-spacing:0.15em;margin-bottom:8px">RECOMMENDED</div>' : ''}
+          <div style="font-size:15px;font-weight:700;margin-bottom:4px">${p.name}</div>
+          <div style="font-family:var(--mono);font-size:20px;font-weight:600;color:var(--acid);margin-bottom:16px">${p.price}</div>
+          ${p.items.map(i => `<div style="font-size:11px;padding:4px 0;border-top:1px solid var(--border)">✓ ${i}</div>`).join('')}
+        </div>`).join('')}
+    </div>`;
+}
+
+window.goToWarRoom = async function() {
+  if (state.competitors.length === 0) await loadWarRoom();
+  renderWarRoom();
+
+  // Auto-kick off scans for newly added competitors
+  for (const comp of state.competitors) {
+    if (!state.scans[comp.id]) {
+      const res = await api('POST', '/scans', { competitor_id: comp.id });
+      if (res.ok) {
+        const scanId = res.data.scan_id;
+        state.scans[comp.id] = {
+          id: scanId, competitor_id: comp.id,
+          status: 'queued', progress: 0, log: [],
+          created_at: new Date().toISOString(), updated_at: new Date().toISOString()
+        };
+      }
+    }
+  }
+  renderSidebar();
+};
+
+window.showPricingModal = function() {
+  document.getElementById('pricing-modal')?.classList.remove('hidden');
+};
+window.hidePricingModal = function() {
+  document.getElementById('pricing-modal')?.classList.add('hidden');
+};
+
+// ── Load War Room Data ─────────────────────────────────────────
+async function loadWarRoom() {
+  const [wr, comps] = await Promise.all([
+    api('GET', '/warroom'),
+    api('GET', '/competitors'),
+  ]);
+
+  if (wr.ok) {
+    state.warroom = wr.data;
+    state.marketAnalysis = wr.data.market_analysis ?? null;
+  }
+  if (comps.ok) state.competitors = comps.data.competitors ?? [];
+
+  // Load latest scan per competitor in parallel (faster onboarding/warroom render)
+  const latestResults = await Promise.all(
+    state.competitors.map(c => api('GET', `/competitors/${c.id}/latest`))
+  );
+  for (let i = 0; i < state.competitors.length; i++) {
+    const c = state.competitors[i];
+    const r = latestResults[i];
+    if (r?.ok && r.data.scan) {
+      state.scans[c.id] = r.data.scan;
+    }
+  }
+}
+
+// ── War Room Render ────────────────────────────────────────────
+function renderWarRoom() {
+  setHash('warroom');
+  document.body.innerHTML = '';
+  // Re-add demo banner and overlays since we wiped body
+  const banner = document.createElement('div');
+  banner.id = 'demo-banner';
+  banner.className = 'demo-banner' + (IS_DEMO ? '' : ' hidden');
+  banner.innerHTML = '<span class="demo-banner-text">DEMO MODE — This is sample data from NimbleHR, a fictional company.</span><a href="index.html#/signup" class="demo-banner-cta">Sign up free →</a><button class="demo-banner-close" onclick="hideDemoBanner()">×</button>';
+  document.body.appendChild(banner);
+  const tourEl = document.createElement('div');
+  tourEl.id = 'tour-overlay';
+  tourEl.className = 'tour-overlay hidden';
+  document.body.appendChild(tourEl);
+  // Mobile bottom nav
+  const nav = document.createElement('nav');
+  nav.className = 'bottom-nav';
+  nav.id = 'bottom-nav';
+  nav.innerHTML = `
+    <button class="bottom-nav-item active" id="bn-overview" onclick="showOverview();setBottomNav('overview')"><i data-lucide="layout-dashboard"></i>Overview</button>
+    <button class="bottom-nav-item" id="bn-add" onclick="openModal()"><i data-lucide="plus-circle"></i>Add</button>
+    <button class="bottom-nav-item" id="bn-discover" onclick="startDiscoverFromWarRoom()"><i data-lucide="search"></i>Discover</button>
+    <button class="bottom-nav-item" id="bn-settings" onclick="renderSettings();setBottomNav('settings')"><i data-lucide="settings"></i>Settings</button>`;
+  document.body.appendChild(nav);
+  document.body.appendChild(buildLayout());
+  syncDemoBannerOffset();
+  clearOverlays();
+  renderSidebar();
+  renderMainOverview();
+  if (window.lucide) lucide.createIcons();
+}
+
+function buildLayout() {
+  const app = document.createElement('div');
+  app.id = 'app';
+  const compUrl = state.company?.url ?? '';
+  app.innerHTML = `
+    <div id="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">RivalHQ</div>
+        <div id="sidebar-company" class="sidebar-company">${esc(state.company?.name ?? '')}</div>
+        ${compUrl ? `<a id="sidebar-company-url" class="sidebar-company-url" href="${esc(compUrl)}" target="_blank" rel="noopener">${esc(compUrl.replace(/^https?:\/\//, ''))}</a>` : ''}
+      </div>
+      <div style="padding: 8px;">
+        <button id="overview-btn" class="sidebar-action" onclick="showOverview()"><i data-lucide="layout-dashboard" width="12" height="12"></i> Overview</button>
+      </div>
+      <div id="my-company-sidebar" class="my-company-sidebar" style="display:none"></div>
+      <div class="vs-divider">VS</div>
+      <div id="competitor-list" class="competitor-list"></div>
+      <div style="padding: 8px; display:flex; flex-direction:column; gap:6px;">
+        <button class="discover-btn" onclick="startDiscoverFromWarRoom()">
+          <i data-lucide="search" style="width:14px;height:14px"></i>Find more competitors
+        </button>
+        <button class="add-competitor-btn" onclick="openModal()">+ Add manually</button>
+      </div>
+      <div class="plan-limit-badge" id="plan-limit-badge"></div>
+      <div class="sidebar-footer">
+        <button class="sidebar-action" onclick="renderSettings()"><i data-lucide="settings" width="12" height="12"></i> Settings</button>
+        <button class="sidebar-action" onclick="doLogout()"><i data-lucide="log-out" width="12" height="12"></i> Sign Out</button>
+      </div>
+    </div>
+    <div id="main"></div>
+    <div id="modal-overlay" class="modal-overlay hidden">
+      <div class="modal">
+        <div class="modal-header">
+          <span class="modal-title">Add Competitor</span>
+          <button class="modal-close" onclick="closeModal()">×</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group"><label>Company Name</label><input id="m-name" type="text" placeholder="Salesforce" /></div>
+          <div class="form-group"><label>Base URL</label><input id="m-url" type="text" placeholder="https://salesforce.com" /></div>
+          <div class="form-group">
+            <label>Data Sources</label>
+            <div class="sources-grid">
+              <label class="source-check"><input type="checkbox" value="pricing" checked> <span class="source-check-label">Pricing</span></label>
+              <label class="source-check"><input type="checkbox" value="jobs" checked> <span class="source-check-label">Jobs</span></label>
+              <label class="source-check"><input type="checkbox" value="changelog" checked> <span class="source-check-label">Changelog</span></label>
+              <label class="source-check"><input type="checkbox" value="blog" checked> <span class="source-check-label">Blog</span></label>
+              <label class="source-check"><input type="checkbox" value="news" checked> <span class="source-check-label">News</span></label>
+              <label class="source-check"><input type="checkbox" value="reviews_g2"> <span class="source-check-label">G2 Reviews</span></label>
+              <label class="source-check"><input type="checkbox" value="reviews_trustpilot"> <span class="source-check-label">Trustpilot</span></label>
+              <label class="source-check"><input type="checkbox" value="reddit"> <span class="source-check-label">Reddit</span></label>
+              <label class="source-check"><input type="checkbox" value="producthunt"> <span class="source-check-label">ProductHunt</span></label>
+              <label class="source-check"><input type="checkbox" value="crunchbase"> <span class="source-check-label">Crunchbase</span></label>
+              <label class="source-check"><input type="checkbox" value="linkedin_company"> <span class="source-check-label">LinkedIn</span></label>
+            </div>
+          </div>
+          <div id="modal-error" class="error-msg"></div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+          <button class="btn btn-primary" onclick="submitAddCompetitor()">Add & Scan Now</button>
+        </div>
+      </div>
+    </div>`;
+  return app;
+}
+
+function renderSidebar() {
+  const overviewBtn = document.getElementById('overview-btn');
+  if (overviewBtn) {
+    overviewBtn.classList.toggle('active', !state.activeCompetitorId);
+  }
+
+  // Separate own company from competitors
+  const ownComp = state.competitors.find(c => isMyCompanyCompetitor(c));
+  const rivals = state.competitors.filter(c => !isMyCompanyCompetitor(c));
+
+  // Plan limit badge (only counts actual competitors, not own company)
+  const badge = document.getElementById('plan-limit-badge');
+  if (badge) {
+    const plan = state.discovery.assessment?.recommended_plan ?? 'starter';
+    const limits = { starter: 3, growth: 10, enterprise: -1 };
+    const limit = limits[plan] ?? 3;
+    const count = rivals.length;
+    if (limit === -1) {
+      badge.innerHTML = `${count} competitor${count !== 1 ? 's' : ''} tracked (Enterprise)`;
+    } else if (count >= limit) {
+      badge.innerHTML = `${count}/${limit} competitors (${plan.charAt(0).toUpperCase() + plan.slice(1)})<br><a onclick="showPricingModal()">Upgrade to track more →</a>`;
+    } else {
+      badge.innerHTML = `${count} of ${limit} competitors tracked<br><span style="font-family:var(--mono);font-size:8px;color:var(--steel)">${plan.charAt(0).toUpperCase() + plan.slice(1)} plan</span>`;
+    }
+  }
+
+  // My company section (above VS)
+  const mySection = document.getElementById('my-company-sidebar');
+  if (mySection) {
+    if (ownComp) {
+      const scan = state.scans[ownComp.id];
+      const status = scan?.status ?? 'none';
+      const isActive = state.activeCompetitorId === ownComp.id;
+      mySection.innerHTML = `
+        <div class="my-company-item ${isActive ? 'active' : ''}" onclick="selectCompetitor('${ownComp.id}')">
+          <div class="competitor-status status-${status}"></div>
+          <div class="competitor-info">
+            <div class="competitor-name" style="color:var(--acid)">${esc(ownComp.company_name.replace(/\s*\(your company\)/i,''))}</div>
+            <div class="competitor-meta">${scan ? timeAgo(scan.updated_at) : 'never scanned'}</div>
+          </div>
+          <span style="font-family:var(--mono);font-size:8px;color:var(--acid);border:1px solid var(--border-acid);padding:2px 5px">YOU</span>
+        </div>`;
+      mySection.style.display = '';
+    } else {
+      mySection.style.display = 'none';
+    }
+  }
+
+  const list = document.getElementById('competitor-list');
+  if (!list) return;
+  list.innerHTML = rivals.length === 0
+    ? `<div style="padding:16px;font-size:12px;color:var(--muted);text-align:center">No competitors yet</div>`
+    : rivals.map(c => {
+        const scan = state.scans[c.id];
+        const status = scan?.status ?? 'none';
+        const topSignal = scan?.result?.signals?.[0];
+        const isActive = state.activeCompetitorId === c.id;
+        return `
+          <div class="competitor-item ${isActive ? 'active' : ''}" onclick="selectCompetitor('${c.id}')">
+            <div class="competitor-status status-${status}"></div>
+            <div class="competitor-info">
+              <div class="competitor-name">${esc(c.company_name)}</div>
+              <div class="competitor-meta">${scan ? timeAgo(scan.updated_at) : 'never scanned'}</div>
+            </div>
+            ${topSignal ? `<span class="severity-badge sev-${topSignal.severity}">${topSignal.severity.toUpperCase()}</span>` : ''}
+          </div>`;
+      }).join('');
+}
+
+// ── Discover from War Room ─────────────────────────────────────
+window.startDiscoverFromWarRoom = function() {
+  // Pre-fill the discovery description from existing company info if available
+  if (state.company?.description) {
+    state.discovery.description = state.company.description;
+  }
+  renderOnboarding(1);
+};
+
+// ── Bottom Nav Active State ────────────────────────────────────
+window.setBottomNav = function(id) {
+  document.querySelectorAll('.bottom-nav-item').forEach(el => el.classList.remove('active'));
+  const el = document.getElementById('bn-' + id);
+  if (el) el.classList.add('active');
+};
+
+// ── Domain Ranking Panel ───────────────────────────────────────
+function renderDomainRankingPanel(assessment) {
+  if (!assessment?.domain_ranking?.length) return '';
+  const sorted = [...assessment.domain_ranking].sort((a, b) => a.rank - b.rank);
+  const userEntry = sorted.find(r => r.is_user_company);
+  const userRank = userEntry?.rank ?? '?';
+  const market = assessment.market_label ?? 'Your Market';
+
+  return `
+    <div class="ranking-panel">
+      <div class="ranking-panel-header" onclick="this.nextElementSibling.classList.toggle('hidden')">
+        <div class="ranking-panel-title">Domain Ranking</div>
+        <div class="ranking-panel-badge">YOUR POSITION: #${userRank} in ${esc(market)} ▾</div>
+      </div>
+      <div>
+        ${sorted.map(r => `
+          <div class="rank-mini-row ${r.is_user_company ? 'you' : ''}">
+            <div class="rank-mini-num">${r.rank}.</div>
+            <div class="rank-mini-name">${esc(r.company_name)}${r.is_user_company ? ' (you)' : ''}</div>
+            <div class="rank-mini-bar"><div class="rank-mini-fill" style="width:${r.relative_strength}%"></div></div>
+            <div style="font-family:var(--mono);font-size:9px;color:var(--muted);width:65px;text-align:right">${r.strength_label}</div>
+          </div>`).join('')}
+      </div>
+    </div>`;
+}
+
+// ── Market Analysis ────────────────────────────────────────────
+
+function renderMarketAnalysisPlaceholder() {
+  return `<div class="recommendation-box" style="border-style:dashed;text-align:center;padding:24px">
+    <div style="font-family:var(--mono);font-size:9px;letter-spacing:0.12em;color:var(--muted);text-transform:uppercase;margin-bottom:8px">Market Overview</div>
+    <div style="font-size:13px;color:rgba(240,238,233,0.6);margin-bottom:12px">Run scans on 2+ competitors to unlock cross-competitor market analysis.</div>
+    <button class="btn btn-ghost" style="font-size:11px;padding:8px 14px" onclick="triggerMarketSynthesis()">Analyze Market</button>
+  </div>`;
+}
+
+function renderMarketAnalysis(ma) {
+  if (!ma) return renderMarketAnalysisPlaceholder();
+
+  const posLabel = { leading: 'LEADING', competitive: 'COMPETITIVE', at_risk: 'AT RISK', unknown: 'UNKNOWN' }[ma.market_position] ?? 'UNKNOWN';
+  const age = ma.generated_at
+    ? (() => {
+        const ms = Date.now() - new Date(ma.generated_at).getTime();
+        const mins = Math.floor(ms / 60000);
+        if (mins < 60) return `${mins}m ago`;
+        const hrs = Math.floor(mins / 60);
+        if (hrs < 24) return `${hrs}h ago`;
+        return `${Math.floor(hrs / 24)}d ago`;
+      })()
+    : '';
+
+  const signalTypeColors = {
+    pricing_trend: 'background:rgba(99,102,241,0.1);color:#818cf8;border:1px solid rgba(99,102,241,0.25)',
+    product_convergence: 'background:rgba(52,199,89,0.1);color:var(--green);border:1px solid rgba(52,199,89,0.25)',
+    shared_weakness: 'background:rgba(251,191,36,0.1);color:var(--amber);border:1px solid rgba(251,191,36,0.25)',
+    hiring_surge: 'background:rgba(14,165,233,0.1);color:#38bdf8;border:1px solid rgba(14,165,233,0.25)',
+    market_shift: 'background:rgba(255,59,48,0.1);color:var(--red);border:1px solid rgba(255,59,48,0.25)',
+  };
+  const signalTypeLabels = {
+    pricing_trend: 'PRICING TREND',
+    product_convergence: 'CONVERGENCE',
+    shared_weakness: 'SHARED WEAKNESS',
+    hiring_surge: 'HIRING SURGE',
+    market_shift: 'MARKET SHIFT',
+  };
+
+  const signalCards = (ma.market_signals ?? []).map(s => `
+    <div class="market-signal-card">
+      <div class="market-signal-bar ${s.severity}"></div>
+      <div style="flex:1">
+        <span class="market-signal-type" style="${signalTypeColors[s.type] ?? ''}">${signalTypeLabels[s.type] ?? s.type.toUpperCase()}</span>
+        <div style="font-size:13px;font-weight:600;margin-bottom:4px">${esc(s.title)}</div>
+        <div style="font-size:12px;line-height:1.6;color:rgba(240,238,233,0.75)">${esc(s.description)}</div>
+        ${s.competitors_involved?.length ? `<div class="market-signal-involved">Involves: ${s.competitors_involved.map(n => esc(n)).join(', ')}</div>` : ''}
+      </div>
+    </div>`).join('');
+
+  const threatRows = (ma.threat_ranking ?? []).map(t => `
+    <div class="threat-row">
+      <span class="threat-badge ${t.threat_level}">${t.threat_level.toUpperCase()}</span>
+      <span style="font-weight:600;font-size:13px;min-width:100px">${esc(t.competitor_name)}</span>
+      <span style="font-size:12px;color:rgba(240,238,233,0.65);flex:1">${esc(t.reason)}</span>
+    </div>`).join('');
+
+  const weaknessList = (ma.consensus_weaknesses ?? []).map(w =>
+    `<div class="market-list-item">${esc(w)}</div>`).join('');
+
+  const convergenceList = (ma.product_convergence ?? []).map(f =>
+    `<div class="market-list-item">${esc(f)}</div>`).join('');
+
+  return `<div class="market-analysis-box">
+    <div class="market-analysis-header">
+      <div>
+        <div class="market-analysis-label">Market Overview · ${ma.competitor_count} competitors</div>
+        ${age ? `<div style="font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:4px">Updated ${age} <button class="btn btn-ghost" style="font-size:9px;padding:2px 8px;margin-left:8px" onclick="triggerMarketSynthesis()">Refresh</button></div>` : ''}
+      </div>
+      <span class="market-pos-badge ${ma.market_position}">${posLabel}</span>
+    </div>
+
+    <div class="recommendation-box" style="margin-bottom:16px;padding:12px 16px">
+      <div class="recommendation-label">Strategic Narrative</div>
+      ${esc(ma.overall_narrative)}
+    </div>
+
+    ${ma.your_best_opportunity ? `<div class="opportunity-box" style="margin-bottom:16px">
+      <div class="opportunity-label">Your Best Opportunity</div>
+      <div style="font-size:13px;line-height:1.6">${esc(ma.your_best_opportunity)}</div>
+    </div>` : ''}
+
+    ${signalCards ? `<div class="market-section-title">Market Signals</div>${signalCards}` : ''}
+
+    ${threatRows ? `<div class="market-section-title">Threat Ranking</div>
+    <div style="background:var(--bg);border:1px solid var(--border);padding:0 12px">${threatRows}</div>` : ''}
+
+    ${weaknessList ? `<div class="market-section-title">Shared Customer Pain — Your Opening</div>${weaknessList}` : ''}
+
+    ${convergenceList ? `<div class="market-section-title">Features Becoming Table Stakes</div>${convergenceList}` : ''}
+  </div>`;
+}
+
+window.triggerMarketSynthesis = async function() {
+  const res = await api('POST', '/market-synthesis');
+  if (res.ok && res.data.ok) {
+    await loadWarRoom();
+    renderMainOverview();
+    if (window.lucide) lucide.createIcons();
+  } else {
+    showToast('Market analysis requires 2+ completed competitor scans.', 'warn');
+    logClient('warn', 'market', 'Market synthesis trigger rejected', { response: res.data });
+  }
+};
+
+// ── Overview (no competitor selected) ─────────────────────────
+function renderMainOverview() {
+  const main = document.getElementById('main');
+  const wr = state.warroom;
+  const rivals = state.competitors.filter(c => !isMyCompanyCompetitor(c));
+  const ownComp = state.competitors.find(c => isMyCompanyCompetitor(c));
+
+  if (rivals.length === 0 && !ownComp) {
+    main.innerHTML = `
+      <div class="main-topbar"><h1>War Room</h1></div>
+      <div class="tab-content active">
+        <div class="empty-state">
+          <div class="empty-title">Your war room is empty</div>
+          <div class="empty-sub">Don't know who you compete with? Let AI find them for you — or add a competitor manually.</div>
+          <button class="btn btn-ghost" style="margin-bottom:8px" onclick="analyzeMyCompany()">Analyze my company</button>
+          <button class="btn btn-primary" onclick="renderOnboarding(1)">Discover competitors →</button>
+          <button class="btn btn-ghost" style="margin-top:8px" onclick="openModal()">+ Add manually</button>
+        </div>
+      </div>`;
+    return;
+  }
+
+  const posClass = `market-pos-${wr?.market_position ?? 'unknown'}`;
+  const assessment = state.discovery.assessment;
+
+  // Quick stats
+  const allSignals = rivals.flatMap(c => state.scans[c.id]?.result?.signals ?? []);
+  const criticalCount = allSignals.filter(s => s.severity === 'critical').length;
+  const highCount = allSignals.filter(s => s.severity === 'high').length;
+  const scannedCount = rivals.filter(c => state.scans[c.id]?.status === 'complete').length;
+  const activeScans = rivals.filter(c => state.scans[c.id]?.status === 'running' || state.scans[c.id]?.status === 'queued').length;
+
+  main.innerHTML = `
+    <div class="main-topbar">
+      <div style="display:flex;align-items:center;gap:16px">
+        <div>
+          <h1>War Room</h1>
+          <div class="topbar-meta">${rivals.length} competitor${rivals.length !== 1 ? 's' : ''} monitored</div>
+        </div>
+        ${activeScans > 0 ? `<div class="live-badge"><div class="live-dot"></div> SCANNING (${activeScans})</div>` : `<div class="live-badge" style="color:var(--muted)"><div class="live-dot" style="background:var(--muted);animation:none"></div> MONITORING</div>`}
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button class="btn btn-ghost" style="font-size:11px;padding:8px 14px" onclick="analyzeMyCompany()">
+          <i data-lucide="building-2" style="width:12px;height:12px"></i> My company
+        </button>
+        <button class="btn btn-ghost" style="font-size:11px;padding:8px 14px" onclick="startDiscoverFromWarRoom()">
+          <i data-lucide="search" style="width:12px;height:12px"></i> Find rivals
+        </button>
+        <button class="btn btn-primary" style="font-size:11px;padding:8px 14px" onclick="openModal()">+ Add</button>
+      </div>
+    </div>
+    <div class="tab-content active">
+      ${(!state.company?.description || !state.company?.target_market) ? `
+        <div class="profile-warning">
+          <i data-lucide="alert-triangle" style="width:16px;height:16px;flex-shrink:0"></i>
+          <span><strong>Company profile incomplete.</strong> Add your description and target market in
+          <a href="#" onclick="renderSettings();return false;" style="color:inherit;text-decoration:underline">Settings</a>
+          so intelligence is relevant to your specific business — not generic.</span>
+        </div>` : ''}
+
+      ${!hasSelfBaseline() ? `
+        <div class="profile-warning" style="border-color:rgba(184,255,0,0.25);background:rgba(184,255,0,0.07)">
+          <i data-lucide="sparkles" style="width:16px;height:16px;flex-shrink:0;color:var(--acid)"></i>
+          <span style="flex:1"><strong>Baseline missing:</strong> analyze your own company first so all rival insights are personalized.
+          ${state.selfBaseline.inFlight ? ' Running baseline scan now…' : ''}</span>
+          <button onclick="analyzeMyCompany()" style="color:var(--acid);border-color:rgba(184,255,0,0.35)">Run now</button>
+        </div>` : ''}
+
+      <div class="overview-stat-row">
+        <div class="overview-stat">
+          <div class="overview-stat-val">${rivals.length}</div>
+          <div class="overview-stat-label">Competitors Tracked</div>
+        </div>
+        <div class="overview-stat">
+          <div class="overview-stat-val ${criticalCount > 0 ? 'red' : ''}">${criticalCount}</div>
+          <div class="overview-stat-label">Critical Signals</div>
+        </div>
+        <div class="overview-stat">
+          <div class="overview-stat-val ${highCount > 0 ? 'amber' : ''}">${highCount}</div>
+          <div class="overview-stat-label">High Signals</div>
+        </div>
+        <div class="overview-stat">
+          <div class="overview-stat-val green">${scannedCount}</div>
+          <div class="overview-stat-label">Scans Complete</div>
+        </div>
+      </div>
+
+      ${assessment ? renderDomainRankingPanel(assessment) : ''}
+      ${renderMarketAnalysis(state.marketAnalysis)}
+
+      <div style="font-family:var(--mono);font-size:9px;letter-spacing:0.15em;color:var(--muted);text-transform:uppercase;margin-bottom:12px">Competitors</div>
+      <div class="overview-grid">
+        ${rivals.map(c => {
+          const scan = state.scans[c.id];
+          const result = scan?.result;
+          const signals = result?.signals ?? [];
+          const topSig = signals[0];
+          const critSigs = signals.filter(s => s.severity === 'critical' || s.severity === 'high');
+          const isScanning = scan?.status === 'running' || scan?.status === 'queued';
+          return `
+            <div class="overview-card ${isScanning ? 'scan-glow' : ''}" onclick="selectCompetitor('${c.id}')" style="cursor:pointer">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px">
+                <div class="overview-card-name">${esc(c.company_name)}</div>
+                ${isScanning ? `<div class="live-badge" style="font-size:8px"><div class="live-dot"></div>LIVE</div>` : ''}
+              </div>
+              <div class="overview-card-url">${esc(c.base_url)}</div>
+              ${critSigs.length > 0 ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px">${critSigs.slice(0,3).map(s => `<span class="severity-badge sev-${s.severity}">${s.severity.toUpperCase()}</span>`).join('')}</div>` : ''}
+              ${topSig
+                ? `<div class="overview-card-signal">
+                    ${esc(topSig.title)}
+                   </div>`
+                : `<div class="overview-card-signal" style="color:var(--muted);font-size:11px">No scan yet — click to run</div>`
+              }
+              ${result?.summary ? `<div style="font-size:11px;color:rgba(240,238,233,0.6);margin-top:8px;line-height:1.5;border-top:1px solid var(--border);padding-top:8px">${esc(result.summary.slice(0,120))}${result.summary.length > 120 ? '…' : ''}</div>` : ''}
+              ${result?.change_report?.has_significant_changes ? (() => {
+                const cr = result.change_report;
+                const lvl = cr.change_score >= 60 ? 'high' : 'medium';
+                return `<div style="display:flex;align-items:center;gap:6px;margin-top:6px;padding-top:6px;border-top:1px solid var(--border)"><span class="change-score-pill ${lvl}" style="font-size:9px;padding:2px 6px">${cr.change_score}/100</span><span style="font-size:11px;color:var(--muted);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(cr.headline)}</span></div>`;
+              })() : ''}
+            </div>`;
+        }).join('')}
+      </div>
+    </div>`;
+}
+
+// ── Competitor Detail ──────────────────────────────────────────
+window.selectCompetitor = function(id) {
+  state.activeCompetitorId = id;
+  state.activeTab = 'intelligence';
+  renderSidebar();
+  renderCompetitorDetail();
+};
+
+window.showOverview = function() {
+  state.activeCompetitorId = null;
+  state.activeTab = 'intelligence';
+  renderSidebar();
+  renderMainOverview();
+};
+
+function renderCompetitorDetail() {
+  const comp = state.competitors.find(c => c.id === state.activeCompetitorId);
+  if (!comp) return;
+
+  const scan = state.scans[comp.id];
+  const isRunning = scan?.status === 'running' || scan?.status === 'queued';
+  const progress = scan?.progress ?? 0;
+  const isOwn = isMyCompanyCompetitor(comp);
+
+  const main = document.getElementById('main');
+  main.innerHTML = `
+    <div class="main-topbar">
+      <div>
+        <h1>${esc(comp.company_name)}${isOwn ? ' <span style="font-family:var(--mono);font-size:12px;color:var(--acid)">(YOU)</span>' : ''}</h1>
+        <div class="topbar-meta">
+          <a href="${esc(comp.base_url)}" target="_blank" style="color:var(--muted);text-decoration:none">${esc(comp.base_url)}</a>
+          ${scan ? ` · Last scan: ${timeAgo(scan.updated_at)}` : ' · Never scanned'}
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        ${scan?.status ? `<span class="severity-badge sev-${severityFromStatus(scan.status)}" style="font-size:10px;padding:4px 8px">${scan.status.toUpperCase()}</span>` : ''}
+        ${scan?.result?.completeness_score != null ? (() => {
+          const tier = scan.result.completeness_tier ?? 'partial';
+          const score = scan.result.completeness_score;
+          return `<span class="completeness-badge ${tier}">${score}/100 ${tier.toUpperCase()}</span>`;
+        })() : ''}
+        <button class="btn btn-primary" onclick="scanNow('${comp.id}')" ${isRunning ? 'disabled' : ''}>
+          ${isRunning ? 'Scanning...' : '▶ Scan Now'}
+        </button>
+      </div>
+    </div>
+    <div class="progress-bar-wrap">
+      <div class="progress-bar-fill" id="progress-fill" style="width:${progress}%"></div>
+    </div>
+    <div class="tabs">
+      <div class="tab ${state.activeTab === 'intelligence' ? 'active' : ''}" onclick="switchTab('intelligence')">Intelligence</div>
+      <div class="tab ${state.activeTab === 'battlecard' ? 'active' : ''}" onclick="switchTab('battlecard')">Battle Card</div>
+      <div class="tab ${state.activeTab === 'raw' ? 'active' : ''}" onclick="switchTab('raw')">Raw Data</div>
+      <div class="tab ${state.activeTab === 'log' ? 'active' : ''}" onclick="switchTab('log')">Live Log</div>
+      ${scan?.result ? `<div class="tab ${state.activeTab === 'report' ? 'active' : ''}" onclick="switchTab('report')" style="color:var(--acid)">Report</div>` : ''}
+      ${scan?.result ? `<div class="tab ${state.activeTab === 'briefs' ? 'active' : ''}" onclick="switchTab('briefs')" style="color:#a855f7">Briefs</div>` : ''}
+    </div>
+    <div id="tab-intelligence" class="tab-content ${state.activeTab === 'intelligence' ? 'active' : ''}">
+      ${renderSignals(scan?.result, scan?.id)}
+    </div>
+    <div id="tab-battlecard" class="tab-content ${state.activeTab === 'battlecard' ? 'active' : ''}">
+      ${renderBattleCard(scan?.result)}
+    </div>
+    <div id="tab-raw" class="tab-content ${state.activeTab === 'raw' ? 'active' : ''}">
+      ${renderRawData(scan?.result)}
+    </div>
+    <div id="tab-log" class="tab-content ${state.activeTab === 'log' ? 'active' : ''}">
+      ${renderLog(scan)}
+    </div>
+    <div id="tab-report" class="tab-content ${state.activeTab === 'report' ? 'active' : ''}">
+      ${renderReport(scan?.result, comp)}
+    </div>
+    <div id="tab-briefs" class="tab-content ${state.activeTab === 'briefs' ? 'active' : ''}">
+      ${renderDepartmentBriefs(scan?.result, scan?.id)}
+    </div>`;
+
+  // If scan is running, connect SSE
+  if (scan && (isRunning || scan.status === 'queued')) {
+    connectSSE(scan.id, comp.id);
+    if (state.activeTab !== 'log') switchTab('log');
+  }
+}
+
+window.switchTab = function(tab) {
+  state.activeTab = tab;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  const tabEl = document.querySelector(`.tab[onclick="switchTab('${tab}')"]`);
+  if (tabEl) tabEl.classList.add('active');
+  const contentEl = document.getElementById(`tab-${tab}`);
+  if (contentEl) contentEl.classList.add('active');
+
+  // Lazy-load knowledge trail when intelligence tab opens
+  if (tab === 'intelligence' && state.activeCompetitorId) {
+    const compId = state.activeCompetitorId;
+    if (!(compId in state.knowledge)) {
+      loadCompetitorKnowledge(compId);
+    }
+  }
+};
+
+// ── Scan Now ──────────────────────────────────────────────────
+window.scanNow = async function(competitorId) {
+  const res = await api('POST', '/scans', { competitor_id: competitorId });
+  if (!res.ok) {
+    showToast('Failed to start scan. Please retry.', 'error');
+    logClient('error', 'scan', 'Failed to start scan', { competitorId, response: res.data });
+    return;
+  }
+
+  const scanId = res.data.scan_id;
+  state.scans[competitorId] = { id: scanId, competitor_id: competitorId, status: 'queued', progress: 0, log: [], created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+
+  renderCompetitorDetail();
+  renderSidebar();
+  switchTab('log');
+  connectSSE(scanId, competitorId);
+};
+
+async function pollSelfBaseline(competitorId) {
+  let attempts = 0;
+  const maxAttempts = 30;
+  while (attempts < maxAttempts) {
+    attempts++;
+    await new Promise(r => setTimeout(r, 10_000));
+    const r = await api('GET', `/competitors/${competitorId}/latest`);
+    if (!r.ok || !r.data?.scan) continue;
+
+    state.scans[competitorId] = r.data.scan;
+    const scan = r.data.scan;
+    if (scan.status === 'complete' || scan.status === 'error') {
+      state.selfBaseline.inFlight = false;
+      if (scan.result?.self_analysis && state.company) {
+        state.company.self_analysis = scan.result.self_analysis;
+        showToast('Company baseline analysis is ready.', 'info');
+      }
+      if (!state.activeCompetitorId) {
+        renderSidebar();
+        renderMainOverview();
+      }
+      return;
+    }
+  }
+  state.selfBaseline.inFlight = false;
+}
+
+window.analyzeMyCompany = async function(opts = {}) {
+  const focus = opts.focus !== false;
+  const silent = !!opts.silent;
+  const res = await api('POST', '/company/analyze', {});
+  if (!res.ok) {
+    if (!silent) showToast('Failed to start company analysis. Please retry.', 'error');
+    logClient('error', 'self-analysis', 'Failed to start company analysis', { response: res.data });
+    return;
+  }
+
+  const competitor = res.data?.competitor;
+  const scanId = res.data?.scan_id;
+  if (!competitor?.id || !scanId) return;
+
+  state.selfBaseline.inFlight = true;
+  state.selfBaseline.lastScanId = scanId;
+  state.selfBaseline.lastStartedAt = new Date().toISOString();
+
+  const existing = state.competitors.find(c => c.id === competitor.id);
+  if (!existing) {
+    state.competitors = [competitor, ...state.competitors];
+  }
+
+  state.scans[competitor.id] = {
+    id: scanId,
+    competitor_id: competitor.id,
+    status: 'queued',
+    progress: 0,
+    log: [],
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  };
+
+  renderSidebar();
+  if (focus) {
+    state.activeCompetitorId = competitor.id;
+    state.activeTab = 'log';
+    renderCompetitorDetail();
+    switchTab('log');
+    connectSSE(scanId, competitor.id);
+  } else {
+    if (!silent) showToast('Baseline scan started in background.', 'info');
+    if (!state.activeCompetitorId) renderMainOverview();
+    void pollSelfBaseline(competitor.id);
+  }
+};
+
+// ── SSE Connection ────────────────────────────────────────────
+function connectSSE(scanId, competitorId) {
+  if (state.eventSource) { state.eventSource.close(); state.eventSource = null; }
+
+  const es = new EventSource(`/api/scans/${scanId}/stream`, { withCredentials: true });
+  state.eventSource = es;
+
+  es.addEventListener('log', e => {
+    const entry = JSON.parse(e.data).payload;
+    const scan = state.scans[competitorId];
+    if (scan) { scan.log = [...(scan.log ?? []), entry]; }
+    appendLogEntry(entry);
+  });
+
+  es.addEventListener('progress', e => {
+    const pct = JSON.parse(e.data).payload;
+    const fill = document.getElementById('progress-fill');
+    if (fill) fill.style.width = pct + '%';
+    const scan = state.scans[competitorId];
+    if (scan) scan.progress = pct;
+  });
+
+  es.addEventListener('status', e => {
+    const status = JSON.parse(e.data).payload;
+    const scan = state.scans[competitorId];
+    if (scan) scan.status = status;
+    renderSidebar();
+  });
+
+  es.addEventListener('result', e => {
+    const result = JSON.parse(e.data).payload;
+    const scan = state.scans[competitorId];
+    if (scan) { scan.result = result; scan.status = 'complete'; }
+    // If this was a self-scan, persist self_analysis into company profile state
+    if (result.self_analysis && state.company) {
+      state.company.self_analysis = result.self_analysis;
+    }
+    // Refresh intelligence + battlecard + briefs tabs
+    const intel = document.getElementById('tab-intelligence');
+    if (intel) intel.innerHTML = renderSignals(result, scan?.id);
+    const bc = document.getElementById('tab-battlecard');
+    if (bc) bc.innerHTML = renderBattleCard(result);
+    const raw = document.getElementById('tab-raw');
+    if (raw) raw.innerHTML = renderRawData(result);
+    const briefsEl = document.getElementById('tab-briefs');
+    if (briefsEl) briefsEl.innerHTML = renderDepartmentBriefs(result, scan?.id);
+    // Invalidate knowledge cache for this competitor — new scan means new entries soon
+    delete state.knowledge[competitorId];
+    renderSidebar();
+  });
+
+  es.addEventListener('error', e => {
+    const msg = JSON.parse(e.data).payload;
+    const scan = state.scans[competitorId];
+    if (scan) { scan.status = 'error'; scan.error = msg; }
+    appendLogEntry({ type: 'error', source: 'system', message: String(msg), timestamp: new Date().toISOString(), elapsed_ms: 0 });
+  });
+
+  es.addEventListener('done', () => {
+    es.close();
+    state.eventSource = null;
+    renderSidebar();
+  });
+
+  es.onerror = () => { es.close(); state.eventSource = null; };
+}
+
+// ── Render Signals ─────────────────────────────────────────────
+window.retryAiReview = async function(scanId) {
+  if (!scanId) return;
+
+  const competitor = state.competitors.find(c => state.scans[c.id]?.id === scanId);
+  if (!competitor) return;
+
+  state.retryingSynthesis.add(scanId);
+  const intel = document.getElementById('tab-intelligence');
+  if (intel) intel.innerHTML = renderSignals(state.scans[competitor.id]?.result, scanId);
+
+  const res = await api('POST', `/scans/${scanId}/retry-synthesis`);
+  state.retryingSynthesis.delete(scanId);
+
+  if (!res.ok) {
+    showToast('AI retry failed. Please try again.', 'error');
+    logClient('error', 'synthesis', 'Manual retry failed', { scanId, response: res.data });
+    if (intel) intel.innerHTML = renderSignals(state.scans[competitor.id]?.result, scanId);
+    return;
+  }
+
+  const updated = res.data?.result;
+  if (updated) {
+    const scan = state.scans[competitor.id];
+    if (scan) {
+      scan.result = updated;
+      scan.status = 'complete';
+      scan.updated_at = new Date().toISOString();
+    }
+  }
+
+  renderSidebar();
+  if (state.activeCompetitorId === competitor.id) {
+    renderCompetitorDetail();
+    switchTab('intelligence');
+  }
+};
+
+function didSynthesisFail(result) {
+  if (!result) return false;
+  if (result.synthesis_failed) return true;
+
+  const summary = String(result.summary ?? '').toLowerCase();
+  const firstSignal = result.signals?.[0] ?? null;
+  const title = String(firstSignal?.title ?? '').toLowerCase();
+  const description = String(firstSignal?.description ?? '').toLowerCase();
+  const action = String(firstSignal?.recommended_action ?? '').toLowerCase();
+
+  const markerText = `${summary} ${title} ${description} ${action}`;
+  return markerText.includes('synthesis failed') || markerText.includes('analysis unavailable');
+}
+
+// ── Knowledge Trail ────────────────────────────────────────────
+// Rendered in Intelligence tab after change report section.
+// Lazy-loaded when the tab opens. Shows narrative prose documents
+// extracted from previous scans, accumulating over time.
+
+function renderKnowledgeTrail(entries, competitorId) {
+  if (!entries || entries.length === 0) return '';
+  const typeLabel = { insight: 'Insight', pattern: 'Pattern', opportunity: 'Opportunity', risk: 'Risk' };
+  const cards = entries.map(e => {
+    const d = new Date(e.created_at);
+    const dateStr = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    return `
+      <div class="knowledge-entry-card">
+        <div class="knowledge-entry-meta">
+          <span class="knowledge-entry-type knowledge-type-${esc(e.entry_type)}">${esc(typeLabel[e.entry_type] ?? e.entry_type)}</span>
+          <span class="knowledge-entry-date">${esc(dateStr)}</span>
+        </div>
+        <div class="knowledge-entry-title">${esc(e.title)}</div>
+        <div class="knowledge-entry-body">${esc(e.body)}</div>
+      </div>`;
+  }).join('');
+  return `
+    <div class="knowledge-trail">
+      <div class="knowledge-trail-header">Knowledge Trail — ${entries.length} document${entries.length === 1 ? '' : 's'} from previous scans</div>
+      ${cards}
+    </div>`;
+}
+
+window.loadCompetitorKnowledge = async function(competitorId) {
+  if (!competitorId) return;
+  try {
+    let entries;
+    if (IS_DEMO) {
+      // Demo mode: hit the demo-specific knowledge endpoint (no auth required)
+      const r = await fetch(`/api/demo/competitors/${competitorId}/knowledge`).then(r => r.json()).catch(() => null);
+      entries = r?.entries ?? [];
+    } else {
+      const res = await api('GET', `/competitors/${competitorId}/knowledge`);
+      if (!res.ok) return;
+      entries = res.data.entries ?? [];
+    }
+    state.knowledge[competitorId] = entries;
+    // Re-render intelligence tab if it's currently active
+    if (state.activeTab === 'intelligence' && state.activeCompetitorId === competitorId) {
+      const scan = state.scans[competitorId];
+      const intel = document.getElementById('tab-intelligence');
+      if (intel && scan) intel.innerHTML = renderSignals(scan.result, scan.id);
+    }
+  } catch (e) {
+    // Non-fatal — knowledge trail just won't show
+  }
+};
+
+function renderChangeReport(report) {
+  if (!report) return '';
+  const score = report.change_score;
+  const scoreLevel = score >= 60 ? 'high' : score >= 20 ? 'medium' : 'low';
+  const scoreLabel = score >= 60 ? 'HIGH ACTIVITY' : score >= 20 ? 'CHANGES DETECTED' : 'STABLE';
+  const days = report.days_since_last_scan;
+  const daysLabel = days === 0 ? 'today' : days === 1 ? '1 day ago' : `${days} days ago`;
+
+  let items = '';
+
+  for (const pc of (report.pricing_changes ?? [])) {
+    items += `<div class="change-item change-item-sig-${pc.significance}">
+      <span class="change-type-tag" style="background:rgba(99,102,241,0.1);color:#818cf8;border:1px solid rgba(99,102,241,0.25)">PRICING</span>
+      <span>${esc(pc.description)}</span>
+    </div>`;
+  }
+
+  if (report.hiring_delta !== null && report.hiring_delta !== undefined && report.hiring_delta_pct !== null && Math.abs(report.hiring_delta_pct) >= 10) {
+    const dir = report.hiring_delta > 0 ? 'up' : 'down';
+    const sign = report.hiring_delta > 0 ? '+' : '';
+    items += `<div class="change-item change-item-sig-medium">
+      <span class="change-type-tag" style="background:rgba(14,165,233,0.1);color:#38bdf8;border:1px solid rgba(14,165,233,0.25)">HIRING</span>
+      <span>Open roles ${dir} — <strong>${sign}${report.hiring_delta}</strong> (${sign}${report.hiring_delta_pct}%)</span>
+    </div>`;
+  }
+
+  if ((report.new_releases ?? []).length > 0) {
+    const titles = report.new_releases.slice(0, 2).map(r => esc(r.title)).join(', ');
+    const extra = report.new_releases.length > 2 ? ` +${report.new_releases.length - 2} more` : '';
+    items += `<div class="change-item change-item-sig-medium">
+      <span class="change-type-tag" style="background:rgba(52,199,89,0.1);color:var(--green);border:1px solid rgba(52,199,89,0.25)">PRODUCT</span>
+      <span>${report.new_releases.length} new release${report.new_releases.length > 1 ? 's' : ''}: ${titles}${extra}</span>
+    </div>`;
+  }
+
+  if (report.review_score_delta !== null && report.review_score_delta !== undefined && Math.abs(report.review_score_delta) >= 0.3) {
+    const dir = report.review_score_delta > 0 ? 'improved' : 'dropped';
+    const sigCls = report.review_score_delta < 0 ? 'change-item-sig-medium' : 'change-item-sig-low';
+    const sign = report.review_score_delta > 0 ? '+' : '';
+    items += `<div class="change-item ${sigCls}">
+      <span class="change-type-tag" style="background:rgba(251,191,36,0.1);color:var(--amber);border:1px solid rgba(251,191,36,0.25)">REVIEWS</span>
+      <span>Rating ${dir} <strong>${sign}${report.review_score_delta.toFixed(1)}</strong></span>
+    </div>`;
+  }
+
+  if (!items) return '';
+
+  return `<div class="change-report-box">
+    <div class="change-report-header">
+      <div>
+        <div class="change-report-label">What Changed</div>
+        <div style="font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:4px">vs. scan from ${daysLabel}</div>
+      </div>
+      <span class="change-score-pill ${scoreLevel}">${score}/100 · ${scoreLabel}</span>
+    </div>
+    <div class="change-items">${items}</div>
+  </div>`;
+}
+
+function renderSignals(result, scanId) {
+  if (didSynthesisFail(result)) {
+    const retrying = !!scanId && state.retryingSynthesis.has(scanId);
+    return `
+      <div class="recommendation-box" style="border-color:rgba(255,59,48,0.35)">
+        <div class="recommendation-label" style="color:var(--red)">AI Review Unavailable</div>
+        <div style="font-size:13px;line-height:1.7;color:rgba(240,238,233,0.78);margin-bottom:12px">
+          Raw data was extracted successfully, but AI synthesis failed${result.synthesis_error ? `: ${esc(result.synthesis_error)}` : ''}.
+          ${result.synthesis_attempts ? ` Attempts: ${result.synthesis_attempts}.` : ''}
+        </div>
+        <button class="btn btn-primary" onclick="retryAiReview('${scanId ?? ''}')" ${retrying ? 'disabled' : ''}>
+          ${retrying ? 'Retrying AI Review...' : 'Retry AI Review'}
+        </button>
+      </div>
+    `;
+  }
+
+  if (!result?.signals?.length) {
+    return `<div class="empty-state">
+      <div class="empty-title">No intelligence yet</div>
+      <div class="empty-sub">Run a scan to deploy agents and generate strategic signals.</div>
+    </div>`;
+  }
+
+  const stats = `
+    <div class="stat-row">
+      <div class="stat-box"><div class="stat-val">${result.signals.length}</div><div class="stat-label">Signals</div></div>
+      <div class="stat-box"><div class="stat-val">${result.signals.filter(s => s.relevant_to_you).length}</div><div class="stat-label">Relevant to you</div></div>
+      <div class="stat-box"><div class="stat-val">${result.signals.filter(s => s.severity === 'critical' || s.severity === 'high').length}</div><div class="stat-label">High+ severity</div></div>
+    </div>`;
+
+  const summary = result.summary
+    ? `<div class="recommendation-box"><div class="recommendation-label">Summary</div>${esc(result.summary)}</div>`
+    : '';
+
+  const cards = result.signals.map(s => `
+    <div class="signal-card">
+      <div class="signal-severity-bar sev-bar-${s.severity}"></div>
+      <div class="signal-body">
+        <div class="signal-header">
+          <div class="signal-title">${esc(s.title)}</div>
+          <div style="display:flex;gap:6px;align-items:center">
+            <span class="severity-badge sev-${s.severity}">${s.severity.toUpperCase()}</span>
+            ${s.relevant_to_you ? `<span class="signal-relevant-badge">RELEVANT TO YOU</span>` : ''}
+          </div>
+        </div>
+        <div class="signal-desc">${esc(s.description)}</div>
+        ${s.evidence?.length ? `<div class="signal-evidence">${s.evidence.map(e => `<div class="signal-evidence-item">${esc(e)}</div>`).join('')}</div>` : ''}
+        <div class="signal-action">${esc(s.recommended_action)}</div>
+      </div>
+    </div>`).join('');
+
+  const changeSection = result?.change_report ? renderChangeReport(result.change_report) : '';
+  const comp = state.competitors.find(c => state.scans[c.id]?.id === scanId || state.scans[c.id]?.result?.scan_id === scanId);
+  const knowledgeSection = comp ? renderKnowledgeTrail(state.knowledge[comp.id] ?? [], comp.id) : '';
+  return stats + changeSection + knowledgeSection + summary + cards;
+}
+
+// ── Render Battle Card ─────────────────────────────────────────
+function renderBattleCard(result) {
+  if (!result?.battle_card) {
+    return `<div class="empty-state"><div class="empty-title">No battle card yet</div><div class="empty-sub">Run a scan to generate your battle card.</div></div>`;
+  }
+  const bc = result.battle_card;
+  const list = items => items?.length
+    ? items.map(i => `<div class="battle-item">${esc(i)}</div>`).join('')
+    : `<div class="battle-item" style="color:var(--muted)">—</div>`;
+
+  return `
+    <div class="battle-grid">
+      <div class="battle-section">
+        <div class="battle-label strengths">Their Strengths</div>
+        ${list(bc.their_strengths)}
+      </div>
+      <div class="battle-section">
+        <div class="battle-label weaknesses">Their Weaknesses</div>
+        ${list(bc.their_weaknesses)}
+      </div>
+      <div class="battle-section">
+        <div class="battle-label win">How You Win</div>
+        ${list(bc.how_you_win)}
+      </div>
+      <div class="battle-section">
+        <div class="battle-label watch">Watch Out For</div>
+        ${list(bc.watch_out_for)}
+      </div>
+      <div class="battle-section battle-full">
+        <div class="battle-label proof">Sales Proof Points</div>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:12px;font-family:var(--mono)">Use these verbatim in prospect conversations</div>
+        ${list(bc.proof_points)}
+      </div>
+    </div>`;
+}
+
+// ── Render Raw Data ────────────────────────────────────────────
+function renderRawData(result) {
+  if (!result?.intelligence) {
+    return `<div class="empty-state"><div class="empty-title">No data yet</div><div class="empty-sub">Run a scan to extract raw intelligence.</div></div>`;
+  }
+  const intel = result.intelligence;
+  let html = '';
+
+  // Data Coverage header
+  if (result.data_blocks?.length > 0) {
+    const score = result.completeness_score ?? 0;
+    const tier = result.completeness_tier ?? 'partial';
+    const statusIcon = { complete: '✓', partial: '~', failed: '✗', skipped: '—' };
+    html += `<div class="data-coverage">
+      <div class="data-coverage-title">
+        DATA COVERAGE
+        <span class="completeness-badge ${tier}">${score}/100 · ${tier.toUpperCase()}</span>
+      </div>
+      <div class="dblock-grid">
+        ${result.data_blocks.map(b => `
+          <div class="dblock ${b.status}">
+            <div class="dblock-source">${b.source.replace(/_/g,' ')}</div>
+            <div class="dblock-status ${b.status}">${statusIcon[b.status] ?? '?'} ${b.status}</div>
+            <div class="dblock-count">${b.items_found > 0 ? b.items_found + ' items' : b.status === 'failed' ? (b.error ? b.error.slice(0,40) : 'failed') : 'no items'}</div>
+          </div>`).join('')}
+      </div>
+    </div>`;
+  }
+
+  // Pricing
+  if (intel.pricing) {
+    const p = intel.pricing;
+    html += `<div class="data-section">
+      <div class="data-section-title">Pricing · ${p.pricing_model} · ${p.has_free_tier ? 'Has free tier' : 'No free tier'} ${p.trial_days ? `· ${p.trial_days}-day trial` : ''}</div>
+      <div class="pricing-grid">
+        ${p.tiers.map(t => `
+          <div class="pricing-tier">
+            <div class="tier-name">${esc(t.name)}</div>
+            ${t.is_custom
+              ? `<div class="tier-custom">Custom / Contact Sales</div>`
+              : `<div class="tier-price">${t.price_monthly != null ? '$' + fmt(t.price_monthly) : '—'}</div>
+                 <div class="tier-price-sub">/month ${t.price_annual != null ? '· $' + fmt(t.price_annual) + '/yr' : ''}</div>`
+            }
+            ${t.features.slice(0, 8).map(f => `<div class="tier-feature">${esc(f)}</div>`).join('')}
+          </div>`).join('')}
+      </div>
+    </div>`;
+  }
+
+  // Jobs
+  if (intel.jobs) {
+    const j = intel.jobs;
+    const depts = Object.entries(j.department_breakdown ?? {}).sort((a,b) => b[1] - a[1]);
+    const max = depts[0]?.[1] ?? 1;
+    html += `<div class="data-section">
+      <div class="data-section-title">Hiring · ${fmt(j.total_open_roles)} open roles · ${j.is_actively_hiring ? 'Actively hiring' : 'Limited hiring'}</div>
+      ${depts.map(([dept, count]) => `
+        <div class="dept-bar-wrap">
+          <div class="dept-bar-label"><span>${esc(dept)}</span><span>${count}</span></div>
+          <div class="dept-bar-track"><div class="dept-bar-fill" style="width:${(count/max*100).toFixed(0)}%"></div></div>
+        </div>`).join('')}
+      ${j.notable_roles?.length ? `<div style="margin-top:16px;font-family:var(--mono);font-size:10px;color:var(--muted)">Notable: ${j.notable_roles.join(' · ')}</div>` : ''}
+    </div>`;
+  }
+
+  // Changelog
+  if (intel.changelog) {
+    const cl = intel.changelog;
+    html += `<div class="data-section">
+      <div class="data-section-title">Changelog · ${cl.release_velocity}/mo velocity · Focus: ${(cl.recent_focus_areas ?? []).join(', ')}</div>
+      ${(cl.recent_releases ?? []).slice(0, 10).map(r => `
+        <div class="changelog-entry">
+          <span class="changelog-type type-${r.type}">${r.type}</span>
+          <span class="changelog-date">${r.date}</span>
+          <div>
+            <div style="font-size:12px;font-weight:600;margin-bottom:2px">${esc(r.title)}</div>
+            <div class="changelog-text">${esc(r.summary)}</div>
+          </div>
+        </div>`).join('')}
+    </div>`;
+  }
+
+  // Reviews
+  if (intel.reviews) {
+    const rv = intel.reviews;
+    html += `<div class="data-section">
+      <div class="data-section-title">Reviews · ${rv.platform.toUpperCase()}</div>
+      <div class="reviews-score">${rv.overall_score ?? '—'}</div>
+      <div class="reviews-meta">${rv.total_reviews != null ? fmt(rv.total_reviews) + ' reviews' : ''} · ${rv.sentiment}</div>
+      <div class="reviews-col">
+        <div class="reviews-section">
+          <div class="reviews-section-title complaints">Top Complaints</div>
+          ${(rv.top_complaints ?? []).map(c => `<div class="review-item">${esc(c)}</div>`).join('') || '<div style="color:var(--muted);font-size:12px">None captured</div>'}
+        </div>
+        <div class="reviews-section">
+          <div class="reviews-section-title praises">Top Praises</div>
+          ${(rv.top_praises ?? []).map(p => `<div class="review-item">${esc(p)}</div>`).join('') || '<div style="color:var(--muted);font-size:12px">None captured</div>'}
+        </div>
+      </div>
+    </div>`;
+  }
+
+  // Blog
+  if (intel.blog) {
+    const bl = intel.blog;
+    html += `<div class="data-section">
+      <div class="data-section-title">Blog · ${bl.posting_frequency} · Focus: ${(bl.focus_areas ?? []).join(', ')}</div>
+      ${(bl.recent_posts ?? []).slice(0, 8).map(p => `
+        <div class="changelog-entry">
+          <span class="changelog-type type-feature" style="background:rgba(184,255,0,0.1);color:var(--acid)">POST</span>
+          <span class="changelog-date">${p.date}</span>
+          <div>
+            <div style="font-size:12px;font-weight:600;margin-bottom:2px">${esc(p.title)}</div>
+            <div class="changelog-text">${esc(p.summary)}</div>
+          </div>
+        </div>`).join('')}
+    </div>`;
+  }
+
+  // News
+  if (intel.news) {
+    const nw = intel.news;
+    const sentColor = { positive: 'var(--green)', mixed: 'var(--amber)', negative: 'var(--red)' }[nw.overall_sentiment] ?? 'var(--muted)';
+    html += `<div class="data-section">
+      <div class="data-section-title">News · ${nw.total_found} articles · <span style="color:${sentColor}">${nw.overall_sentiment}</span> · Themes: ${(nw.key_themes ?? []).join(', ')}</div>
+      ${(nw.recent_news ?? []).slice(0, 8).map(n => {
+        const nc = { positive: 'var(--green)', neutral: 'var(--muted)', negative: 'var(--red)' }[n.sentiment] ?? 'var(--muted)';
+        return `<div class="changelog-entry">
+          <span class="changelog-type" style="background:transparent;border:1px solid ${nc};color:${nc}">${n.sentiment}</span>
+          <div>
+            <div style="font-size:12px;font-weight:600;margin-bottom:2px">${esc(n.headline)}</div>
+            <div class="changelog-text" style="color:var(--muted)">${esc(n.source)} · ${esc(n.date)}</div>
+            <div class="changelog-text">${esc(n.summary)}</div>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+  }
+
+  // Reddit
+  if (intel.reddit) {
+    const rd = intel.reddit;
+    html += `<div class="data-section">
+      <div class="data-section-title">Reddit · ${fmt(rd.total_mentions)} mentions · ${rd.sentiment} · Subs: ${(rd.subreddits_found ?? []).join(', ')}</div>
+      <div class="reviews-col">
+        <div class="reviews-section">
+          <div class="reviews-section-title complaints">Top Complaints</div>
+          ${(rd.top_complaints ?? []).map(c => `<div class="review-item">${esc(c)}</div>`).join('') || '<div style="color:var(--muted);font-size:12px">None captured</div>'}
+        </div>
+        <div class="reviews-section">
+          <div class="reviews-section-title praises">Top Praises</div>
+          ${(rd.top_praises ?? []).map(p => `<div class="review-item">${esc(p)}</div>`).join('') || '<div style="color:var(--muted);font-size:12px">None captured</div>'}
+        </div>
+      </div>
+      ${rd.notable_threads?.length ? `<div style="margin-top:16px">
+        <div style="font-family:var(--mono);font-size:9px;color:var(--muted);margin-bottom:8px;letter-spacing:0.1em">NOTABLE THREADS</div>
+        ${rd.notable_threads.map(t => `<div style="font-size:11px;padding:4px 0;color:rgba(240,238,233,0.7);border-bottom:1px solid var(--border)">— ${esc(t)}</div>`).join('')}
+      </div>` : ''}
+    </div>`;
+  }
+
+  // ProductHunt
+  if (intel.producthunt) {
+    const ph = intel.producthunt;
+    html += `<div class="data-section">
+      <div class="data-section-title">ProductHunt · ${esc(ph.product_name)} · ${ph.upvotes != null ? fmt(ph.upvotes) + ' upvotes' : ''} ${ph.rating != null ? '· ' + ph.rating + '/5' : ''}</div>
+      <div style="font-size:13px;color:rgba(240,238,233,0.8);margin-bottom:12px;font-style:italic">"${esc(ph.tagline)}"</div>
+      ${ph.launch_date ? `<div class="changelog-text" style="color:var(--muted);margin-bottom:12px">Launched: ${esc(ph.launch_date)}</div>` : ''}
+      <div class="reviews-col">
+        <div class="reviews-section">
+          <div class="reviews-section-title complaints">Complaints</div>
+          ${(ph.top_complaints ?? []).map(c => `<div class="review-item">${esc(c)}</div>`).join('') || '<div style="color:var(--muted);font-size:12px">None</div>'}
+        </div>
+        <div class="reviews-section">
+          <div class="reviews-section-title praises">Praises</div>
+          ${(ph.top_praises ?? []).map(p => `<div class="review-item">${esc(p)}</div>`).join('') || '<div style="color:var(--muted);font-size:12px">None</div>'}
+        </div>
+      </div>
+    </div>`;
+  }
+
+  // Crunchbase / Funding
+  if (intel.crunchbase) {
+    const cb = intel.crunchbase;
+    html += `<div class="data-section">
+      <div class="data-section-title">Funding · ${cb.funding_total ?? 'Unknown total'} · ${cb.employee_count ?? '?'} employees · Founded ${cb.founded_year ?? '?'}</div>
+      ${cb.headquarters ? `<div class="changelog-text" style="color:var(--muted);margin-bottom:12px">HQ: ${esc(cb.headquarters)}</div>` : ''}
+      ${cb.revenue_range ? `<div style="font-family:var(--mono);font-size:11px;color:var(--acid);margin-bottom:12px">Revenue: ${esc(cb.revenue_range)}</div>` : ''}
+      ${(cb.funding_rounds ?? []).map(r => `
+        <div class="changelog-entry">
+          <span class="changelog-type type-feature">${esc(r.round)}</span>
+          <span class="changelog-date">${r.date ?? '?'}</span>
+          <div>
+            <div style="font-size:12px;font-weight:600">${r.amount ?? 'Undisclosed'}</div>
+            ${r.investors?.length ? `<div class="changelog-text" style="color:var(--muted)">${r.investors.join(', ')}</div>` : ''}
+          </div>
+        </div>`).join('')}
+      ${cb.key_investors?.length ? `<div style="margin-top:12px;font-family:var(--mono);font-size:10px;color:var(--muted)">Key investors: ${cb.key_investors.join(' · ')}</div>` : ''}
+    </div>`;
+  }
+
+  // LinkedIn Company
+  if (intel.linkedin_company) {
+    const li = intel.linkedin_company;
+    html += `<div class="data-section">
+      <div class="data-section-title">LinkedIn · ${li.followers != null ? fmt(li.followers) + ' followers' : '?'} · ${li.employee_count ?? '?'} employees</div>
+      ${li.specialties?.length ? `<div style="font-family:var(--mono);font-size:10px;color:var(--muted);margin-bottom:12px">Specialties: ${li.specialties.join(', ')}</div>` : ''}
+      ${li.recent_activity_themes?.length ? `<div style="font-family:var(--mono);font-size:10px;color:var(--acid);margin-bottom:12px">Recent focus: ${li.recent_activity_themes.join(' · ')}</div>` : ''}
+      ${(li.recent_posts ?? []).slice(0,5).map(p => `
+        <div class="changelog-entry">
+          <div>
+            <div style="font-size:12px;line-height:1.5">${esc(p.text.slice(0,180))}${p.text.length > 180 ? '…' : ''}</div>
+            <div class="changelog-text" style="color:var(--muted)">${esc(p.engagement)}</div>
+          </div>
+        </div>`).join('')}
+    </div>`;
+  }
+
+  return html || `<div class="empty-state"><div class="empty-title">No raw data</div></div>`;
+}
+
+// ── Render Report (print-friendly full report) ─────────────────
+function renderDepartmentBriefs(result, scanId) {
+  if (!result) {
+    return `<div class="briefs-empty">
+      <p>Run a scan first to generate department briefs.</p>
+    </div>`;
+  }
+
+  const briefs = result.department_briefs;
+
+  if (!briefs) {
+    return `<div class="briefs-empty">
+      <p>Department briefs not yet generated for this scan.</p>
+      <button class="briefs-gen-btn" onclick="window.generateBriefs('${scanId}')">Generate Briefs</button>
+    </div>`;
+  }
+
+  const ROLE_LABELS = {
+    sales: 'Sales',
+    product: 'Product',
+    marketing: 'Marketing',
+    leadership: 'Leadership',
+    customer_success: 'Customer Success',
+  };
+
+  function renderBrief(brief) {
+    const roleLabel = ROLE_LABELS[brief.role] ?? brief.role;
+    const keyPoints = (brief.key_points ?? []).map(p => `<li>${esc(p)}</li>`).join('');
+    const talkingPoints = (brief.talking_points ?? []).map(p => `<div class="brief-talking-point">${esc(p)}</div>`).join('');
+    const watchFor = (brief.watch_out_for ?? []).map(w => `<div class="brief-watch">${esc(w)}</div>`).join('');
+
+    return `<div class="brief-card ${brief.role}">
+      <div class="brief-role-tag">${esc(roleLabel)}</div>
+      <div class="brief-headline">${esc(brief.headline)}</div>
+      <div class="brief-section-title">Key Points</div>
+      <ul class="brief-points">${keyPoints}</ul>
+      <div class="brief-section-title">Talking Points</div>
+      ${talkingPoints}
+      <div class="brief-section-title">Watch Out For</div>
+      ${watchFor}
+    </div>`;
+  }
+
+  const ts = new Date(briefs.generated_at).toLocaleString();
+  const roles = ['sales', 'product', 'marketing', 'leadership', 'customer_success'];
+  const cards = roles.filter(r => briefs[r]).map(r => renderBrief(briefs[r])).join('');
+
+  return `<div class="briefs-ts">Generated ${ts}</div>
+    <div class="briefs-grid">${cards}</div>`;
+}
+
+window.generateBriefs = async function(scanId) {
+  const btn = document.querySelector('.briefs-gen-btn');
+  if (btn) { btn.textContent = 'Generating…'; btn.disabled = true; }
+
+  const res = await api('POST', `/scans/${scanId}/briefs`);
+  if (!res.ok) {
+    showToast('Failed to generate briefs. Please retry.', 'error');
+    logClient('error', 'briefs', 'Brief generation failed', { scanId, response: res.data });
+    if (btn) { btn.textContent = 'Generate Briefs'; btn.disabled = false; }
+    return;
+  }
+
+  // Patch into state — find scan by id directly, not via competitor
+  const scan = Object.values(state.scans).find(s => s.id === scanId);
+  if (scan?.result) {
+    scan.result.department_briefs = res.data.department_briefs;
+  }
+
+  const briefsEl = document.getElementById('tab-briefs');
+  if (briefsEl) briefsEl.innerHTML = renderDepartmentBriefs(scan?.result, scanId);
+};
+
+function renderReport(result, comp) {
+  if (!result) {
+    return `<div class="empty-state">
+      <div class="empty-title">No report yet</div>
+      <div class="empty-sub">Run a scan first to generate the intelligence report.</div>
+    </div>`;
+  }
+
+  const intel = result.intelligence ?? {};
+  const bc = result.battle_card ?? {};
+  const signals = result.signals ?? [];
+  const now = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  const myCompany = state.company?.name ?? 'Your Company';
+
+  const sevColor = { critical: 'var(--red)', high: 'var(--amber)', medium: 'var(--blue)', low: 'var(--green)' };
+
+  const list = items => (items ?? []).length
+    ? (items ?? []).map(i => `<div class="battle-item">${esc(i)}</div>`).join('')
+    : `<div class="battle-item" style="color:var(--muted)">—</div>`;
+
+  return `
+    <div style="padding:24px;max-width:900px">
+      <div class="report-print-btn" style="margin-bottom:24px;display:flex;gap:12px;align-items:center">
+        <button class="btn btn-primary" onclick="window.print()" style="gap:8px">
+          <i data-lucide="printer" style="width:14px;height:14px"></i> Print / Save as PDF
+        </button>
+        <span style="font-family:var(--mono);font-size:10px;color:var(--muted)">Use browser print dialog → Save as PDF</span>
+      </div>
+
+      <div class="report-header">
+        <div style="font-family:var(--mono);font-size:9px;letter-spacing:0.2em;color:var(--acid);text-transform:uppercase;margin-bottom:8px">Intelligence Report</div>
+        <div class="report-header-name">${esc(comp?.company_name ?? '')} Analysis</div>
+        <div class="report-header-meta">
+          Prepared for: ${esc(myCompany)} &nbsp;·&nbsp;
+          <a href="${esc(comp?.base_url ?? '')}" target="_blank" style="color:var(--muted)">${esc(comp?.base_url ?? '')}</a> &nbsp;·&nbsp;
+          Generated: ${now}
+        </div>
+      </div>
+
+      <div class="report-section">
+        <div class="report-section-title">Executive Summary</div>
+        <div class="report-summary">${esc(result.summary ?? '')}</div>
+      </div>
+
+      <div class="report-section">
+        <div class="report-section-title">${signals.length} Strategic Signals</div>
+        ${signals.map(s => `
+          <div class="report-signal">
+            <div class="report-signal-header">
+              <span class="severity-badge sev-${s.severity}">${s.severity.toUpperCase()}</span>
+              <span class="report-signal-title">${esc(s.title)}</span>
+              ${s.relevant_to_you ? `<span class="signal-relevant-badge">RELEVANT TO YOU</span>` : ''}
+            </div>
+            <div class="report-signal-desc">${esc(s.description)}</div>
+            ${s.evidence?.length ? `<div style="margin-bottom:8px">${s.evidence.map(e => `<div class="signal-evidence-item">${esc(e)}</div>`).join('')}</div>` : ''}
+            <div class="report-signal-action">${esc(s.recommended_action)}</div>
+          </div>`).join('')}
+      </div>
+
+      <div class="report-section" style="page-break-before:always">
+        <div class="report-section-title">Battle Card vs ${esc(comp?.company_name ?? '')}</div>
+        <div class="battle-grid">
+          <div class="battle-section">
+            <div class="battle-label strengths">Their Strengths</div>
+            ${list(bc.their_strengths)}
+          </div>
+          <div class="battle-section">
+            <div class="battle-label weaknesses">Their Weaknesses</div>
+            ${list(bc.their_weaknesses)}
+          </div>
+          <div class="battle-section">
+            <div class="battle-label win">How ${esc(myCompany)} Wins</div>
+            ${list(bc.how_you_win)}
+          </div>
+          <div class="battle-section">
+            <div class="battle-label watch">Watch Out For</div>
+            ${list(bc.watch_out_for)}
+          </div>
+          <div class="battle-section battle-full">
+            <div class="battle-label proof">Sales Proof Points</div>
+            <div style="font-size:11px;color:var(--muted);margin-bottom:12px;font-family:var(--mono)">Use these verbatim when a prospect mentions ${esc(comp?.company_name ?? '')}</div>
+            ${list(bc.proof_points)}
+          </div>
+        </div>
+      </div>
+
+      <div class="report-section" style="page-break-before:always">
+        <div class="report-section-title">Raw Intelligence</div>
+        ${renderRawData(result)}
+      </div>
+    </div>`;
+}
+
+// ── Render Log ─────────────────────────────────────────────────
+function renderLog(scan) {
+  const entries = scan?.log ?? [];
+  return `
+    <div id="log-container" class="log-container">
+      ${entries.length === 0
+        ? `<div style="color:var(--muted)">Waiting for scan to start...</div>`
+        : entries.map(e => logEntryHtml(e)).join('')}
+    </div>`;
+}
+
+function logEntryHtml(entry) {
+  const ts = formatMs(entry.elapsed_ms);
+  return `<div class="log-entry log-type-${entry.type}">
+    <span class="log-time">[${ts}]</span>
+    <span class="log-source log-src-${entry.source}">${entry.source}</span>
+    <span class="log-msg">${esc(entry.message)}</span>
+  </div>`;
+}
+
+function appendLogEntry(entry) {
+  const container = document.getElementById('log-container');
+  if (!container) return;
+  if (container.querySelector('[style*="Waiting"]')) container.innerHTML = '';
+  const div = document.createElement('div');
+  div.innerHTML = logEntryHtml(entry);
+  container.appendChild(div.firstChild);
+  container.scrollTop = container.scrollHeight;
+}
+
+// ── Add Competitor ─────────────────────────────────────────────
+window.openModal = function() {
+  document.getElementById('modal-overlay').classList.remove('hidden');
+  document.getElementById('m-name').focus();
+};
+window.closeModal = function() {
+  document.getElementById('modal-overlay').classList.add('hidden');
+  document.getElementById('modal-error').textContent = '';
+};
+
+window.submitAddCompetitor = async function() {
+  const name = document.getElementById('m-name').value;
+  const url = document.getElementById('m-url').value;
+  const sources = [...document.querySelectorAll('.sources-grid input:checked')].map(i => i.value);
+
+  if (!name || !url) { document.getElementById('modal-error').textContent = 'Name and URL required'; return; }
+  if (!sources.length) { document.getElementById('modal-error').textContent = 'Select at least one source'; return; }
+
+  const res = await api('POST', '/competitors', { company_name: name, base_url: url, sources });
+  if (!res.ok) { document.getElementById('modal-error').textContent = JSON.stringify(res.data.error); return; }
+
+  const competitor = res.data.competitor;
+  state.competitors.push(competitor);
+  closeModal();
+  state.activeCompetitorId = competitor.id;
+  renderSidebar();
+  renderCompetitorDetail();
+  scanNow(competitor.id);
+};
+
+// ── Self-Analysis panel (Settings) ────────────────────────────
+function renderSelfAnalysis(selfAnalysis) {
+  if (!selfAnalysis) {
+    return `
+      <div class="self-analysis-box">
+        <div class="self-analysis-header">
+          <div class="self-analysis-title">Mirror Intelligence — How The Market Sees You</div>
+        </div>
+        <div class="self-analysis-empty">
+          No self-analysis yet. Run "Analyze My Company" to get an outside-in view of your own product —
+          what customers actually praise, where you're vulnerable, and what competitors can't easily copy.
+          This data makes every competitor analysis dramatically more specific.
+        </div>
+        <button class="self-analysis-cta" style="margin-top:16px" onclick="analyzeMyCompany()">
+          <i data-lucide="scan" width="12" height="12" style="vertical-align:middle;margin-right:6px"></i>Analyze My Company
+        </button>
+      </div>`;
+  }
+
+  const list = (items, cls) => (items ?? []).map(i =>
+    `<span class="self-analysis-item ${esc(cls)}">${esc(i)}</span>`
+  ).join('');
+
+  const d = new Date(selfAnalysis.generated_at);
+  const dateStr = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+  return `
+    <div class="self-analysis-box">
+      <div class="self-analysis-header">
+        <div class="self-analysis-title">Mirror Intelligence — How The Market Sees You</div>
+        <span class="self-analysis-ts">Updated ${esc(dateStr)}</span>
+      </div>
+      <div class="self-analysis-section">
+        <div class="self-analysis-section-label diff">Genuine Differentiators</div>
+        <div class="self-analysis-items">${list(selfAnalysis.key_differentiators, 'diff')}</div>
+      </div>
+      <div class="self-analysis-section">
+        <div class="self-analysis-section-label vuln">Market Vulnerabilities</div>
+        <div class="self-analysis-items">${list(selfAnalysis.market_vulnerabilities, 'vuln')}</div>
+      </div>
+      <div class="self-analysis-section">
+        <div class="self-analysis-section-label moat">Competitive Moats</div>
+        <div class="self-analysis-items">${list(selfAnalysis.competitive_moats, 'moat')}</div>
+      </div>
+      <div class="self-analysis-quote">${esc(selfAnalysis.customer_perception_summary)}</div>
+      <button class="self-analysis-cta" style="margin-top:20px" onclick="analyzeMyCompany()">
+        <i data-lucide="refresh-cw" width="12" height="12" style="vertical-align:middle;margin-right:6px"></i>Re-analyze My Company
+      </button>
+    </div>`;
+}
+
+// ── Settings ──────────────────────────────────────────────────
+window.renderSettings = function() {
+  const comp = state.company ?? {};
+  const liveUrl = comp.url ?? '';
+  const main = document.getElementById('main');
+  main.innerHTML = `
+    <div class="main-topbar"><h1>Settings</h1></div>
+    <div class="tab-content active" style="max-width:600px">
+      <div style="font-family:var(--mono);font-size:9px;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted);margin-bottom:20px;padding-bottom:12px;border-bottom:1px solid var(--border)">Company Profile</div>
+      <div class="form-group"><label>Company Name</label><input id="s-cname" value="${esc(comp.name ?? '')}" /></div>
+      <div class="form-group">
+        <label>Your Website URL</label>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input id="s-curl" value="${esc(liveUrl)}" style="flex:1" />
+          ${liveUrl ? `<a href="${esc(liveUrl)}" target="_blank" rel="noopener" class="btn btn-ghost" style="padding:10px 12px;white-space:nowrap;font-size:11px"><i data-lucide="external-link" style="width:12px;height:12px"></i> View</a>` : ''}
+        </div>
+      </div>
+      <div class="form-group"><label>Description</label><textarea id="s-cdesc">${esc(comp.description ?? '')}</textarea></div>
+      <div class="form-group"><label>Target Market</label><input id="s-cmarket" value="${esc(comp.target_market ?? '')}" /></div>
+      <div class="form-group"><label>Key Strengths (comma-separated)</label><input id="s-cstrengths" value="${esc((comp.key_strengths ?? []).join(', '))}" /></div>
+      <div id="s-msg" class="error-msg"></div>
+      <button class="btn btn-primary" onclick="saveSettings()">Save Changes</button>
+      ${renderSelfAnalysis(comp.self_analysis)}
+
+      <div class="digest-section">
+        <div style="font-family:var(--mono);font-size:9px;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted);margin-bottom:20px;padding-bottom:12px;border-bottom:1px solid var(--border)">Email Digest</div>
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px">
+          <div>
+            <div style="font-size:13px;font-weight:600;color:var(--text)">Intelligence Digest</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:3px">Get a summary of significant competitor changes delivered to your inbox</div>
+          </div>
+          <input type="checkbox" id="s-digest-enabled" ${comp.email_digest_enabled ? 'checked' : ''} onchange="saveDigestPrefs()" style="flex-shrink:0;margin-top:2px;width:16px;height:16px;cursor:pointer">
+        </div>
+        <div id="s-digest-freq-row" class="form-group" style="display:${comp.email_digest_enabled ? 'block' : 'none'}">
+          <label>Frequency</label>
+          <select id="s-digest-freq" style="width:100%" onchange="saveDigestPrefs()">
+            <option value="weekly" ${(comp.email_digest_frequency ?? 'weekly') === 'weekly' ? 'selected' : ''}>Weekly (every 7 days)</option>
+            <option value="daily" ${comp.email_digest_frequency === 'daily' ? 'selected' : ''}>Daily</option>
+          </select>
+        </div>
+        ${comp.email_digest_last_sent_at ? `<div class="digest-status">Last digest sent: ${new Date(comp.email_digest_last_sent_at).toLocaleDateString('en-US', {month:'short',day:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'})}</div>` : ''}
+        <div id="s-digest-msg" class="error-msg"></div>
+      </div>
+
+      <div style="margin-top:48px;padding-top:24px;border-top:1px solid var(--border)">
+        <div style="font-family:var(--mono);font-size:9px;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted);margin-bottom:16px">Danger Zone</div>
+        <div style="font-size:13px;color:rgba(240,238,233,0.7);margin-bottom:16px;line-height:1.6">
+          Reset all competitors and scan data. Useful for demo resets. Your company profile and account will be preserved.
+        </div>
+        <button class="btn btn-danger" onclick="resetAccount()">Reset All Data</button>
+        <div id="reset-msg" class="error-msg" style="margin-top:8px"></div>
+      </div>
+    </div>`;
+  if (window.lucide) lucide.createIcons();
+};
+
+window.saveSettings = async function() {
+  const body = {
+    name: document.getElementById('s-cname').value,
+    url: document.getElementById('s-curl').value,
+    description: document.getElementById('s-cdesc').value,
+    target_market: document.getElementById('s-cmarket').value,
+    key_strengths: document.getElementById('s-cstrengths').value.split(',').map(s => s.trim()).filter(Boolean),
+  };
+  const res = await api('PUT', '/company', body);
+  const msg = document.getElementById('s-msg');
+  if (res.ok) { state.company = res.data.company; msg.style.color = 'var(--green)'; msg.textContent = 'Saved'; }
+  else { msg.style.color = 'var(--red)'; msg.textContent = 'Save failed: ' + JSON.stringify(res.data.error); }
+};
+
+window.saveDigestPrefs = async function() {
+  const enabled = document.getElementById('s-digest-enabled')?.checked ?? false;
+  const frequency = document.getElementById('s-digest-freq')?.value ?? 'weekly';
+  // Toggle frequency row visibility
+  const freqRow = document.getElementById('s-digest-freq-row');
+  if (freqRow) freqRow.style.display = enabled ? 'block' : 'none';
+  const res = await api('PUT', '/company', { email_digest_enabled: enabled, email_digest_frequency: frequency });
+  const msg = document.getElementById('s-digest-msg');
+  if (!msg) return;
+  if (res.ok) {
+    showToast('Failed to generate briefs. Please retry.', 'error');
+    logClient('error', 'briefs', 'Brief generation failed', { scanId, response: res.data });
+    msg.style.color = 'var(--green)';
+    msg.textContent = enabled ? `Digest ${frequency} enabled` : 'Digest disabled';
+    setTimeout(() => { msg.textContent = ''; }, 3000);
+  } else {
+    msg.style.color = 'var(--red)';
+    msg.textContent = 'Save failed';
+  }
+};
+
+window.resetAccount = async function() {
+  if (!confirm('Reset all competitors and scan data? This cannot be undone.')) return;
+  const res = await api('POST', '/reset-account', {});
+  const msg = document.getElementById('reset-msg');
+  if (res.ok) {
+    state.competitors = [];
+    state.scans = {};
+    state.warroom = null;
+    state.marketAnalysis = null;
+    state.activeCompetitorId = null;
+    msg.style.color = 'var(--green)';
+    msg.textContent = 'Reset complete. Returning to war room...';
+    setTimeout(() => renderWarRoom(), 1500);
+  } else {
+    msg.style.color = 'var(--red)';
+    msg.textContent = 'Reset failed: ' + JSON.stringify(res.data?.error ?? 'unknown error');
+  }
+};
+
+// ── Logout ─────────────────────────────────────────────────────
+window.doLogout = async function() {
+  await fetch('/api/auth/sign-out', { method: 'POST', credentials: 'include' }).catch(() => {});
+  state.user = null;
+  state.company = null;
+  state.competitors = [];
+  state.scans = {};
+  renderLogin();
+};
+
+// ── Helpers ────────────────────────────────────────────────────
+function esc(str) {
+  return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function fmt(n) { return Number(n).toLocaleString(); }
+function formatMs(ms) {
+  if (ms < 1000) return ms + 'ms';
+  return (ms / 1000).toFixed(1) + 's';
+}
+function timeAgo(iso) {
+  if (!iso) return '';
+  const diff = Date.now() - new Date(iso).getTime();
+  if (diff < 60000) return 'just now';
+  if (diff < 3600000) return Math.floor(diff / 60000) + 'm ago';
+  if (diff < 86400000) return Math.floor(diff / 3600000) + 'h ago';
+  return Math.floor(diff / 86400000) + 'd ago';
+}
+function severityFromStatus(status) {
+  return { running: 'medium', complete: 'low', error: 'high', queued: 'low' }[status] ?? 'low';
+}
+function normalizeComparableUrl(url) {
+  const value = String(url ?? '').trim().toLowerCase();
+  return value.replace(/^https?:\/\//, '').replace(/\/$/, '');
+}
+function isMyCompanyCompetitor(comp) {
+  const myUrl = normalizeComparableUrl(state.company?.url);
+  const compUrl = normalizeComparableUrl(comp?.base_url);
+  if (myUrl && compUrl && myUrl === compUrl) return true;
+  return String(comp?.company_name ?? '').toLowerCase().includes('(your company)');
+}
+
+// ── Plausible Analytics ────────────────────────────────────────
+function track(event, props) {
+  try {
+    if (window.plausible) window.plausible(event, { props: props ?? {} });
+  } catch {}
+}
+
+// ── Preloader ─────────────────────────────────────────────────
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    document.getElementById('preloader')?.classList.add('hidden');
+  }, 600);
+});
+
+// ── Demo Mode ─────────────────────────────────────────────────
+const IS_DEMO = window.location.pathname === '/demo' || new URLSearchParams(window.location.search).get('demo') === '1';
+const TOUR_MODE = new URLSearchParams(window.location.search).get('tour') === 'true';
+
+async function initDemo() {
+  const res = await fetch('/api/demo/warroom').then(r => r.json()).catch(() => null);
+  if (!res) return;
+
+  state.user = { name: 'Demo User', email: 'demo@nimblehr.io' };
+  state.company = res.company;
+  state.competitors = res.competitors;
+  state.warroom = res.warroom;
+  state.marketAnalysis = res.warroom?.market_analysis ?? null;
+  state.discovery.assessment = res.assessment;
+
+  // Populate scans from demo data
+  for (const [id, scan] of Object.entries(res.scans ?? {})) {
+    state.scans[id] = scan;
+  }
+
+  // Pre-load knowledge trail from demo payload (no extra fetch needed)
+  if (res.knowledge) {
+    for (const [compId, entries] of Object.entries(res.knowledge)) {
+      state.knowledge[compId] = entries;
+    }
+  }
+
+  // Show demo banner
+  document.getElementById('demo-banner')?.classList.remove('hidden');
+  syncDemoBannerOffset();
+
+  renderWarRoom();
+
+  if (TOUR_MODE) {
+    setTimeout(() => startTour(), 800);
+  }
+}
+
+// ── Guided Tour ───────────────────────────────────────────────
+const TOUR_STEPS = [
+  { title: 'WAR ROOM', desc: 'Your competitive intelligence hub. Every competitor tracked here in real time.', target: '#sidebar' },
+  { title: 'COMPETITOR LIST', desc: 'Each competitor has a status dot — green means scan complete, amber means queued.', target: '.competitor-list' },
+  { title: 'INTELLIGENCE SIGNALS', desc: 'Claude analyzes raw data and generates strategic signals ranked by severity.', target: '#main' },
+  { title: 'DOMAIN RANKING', desc: 'AI-generated ranking of where you stand against every competitor in your market.', target: '#main' },
+];
+
+let tourStep = 0;
+
+function startTour() {
+  tourStep = 0;
+  showTourStep();
+}
+
+function showTourStep() {
+  const overlay = document.getElementById('tour-overlay');
+  if (!overlay) return;
+
+  if (!TOUR_MODE) {
+    overlay.classList.add('hidden');
+    overlay.innerHTML = '';
+    return;
+  }
+
+  if (tourStep >= TOUR_STEPS.length) {
+    overlay.classList.add('hidden');
+    overlay.innerHTML = '';
+    return;
+  }
+
+  const step = TOUR_STEPS[tourStep];
+  const targetEl = document.querySelector(step.target);
+  const rect = targetEl?.getBoundingClientRect();
+
+  overlay.classList.remove('hidden');
+  const dots = TOUR_STEPS.map((_, i) => `<div class="tour-dot${i === tourStep ? ' active' : ''}"></div>`).join('');
+  const tooltipLeft = rect ? Math.min(rect.left, window.innerWidth - 320) : 100;
+  const tooltipTop = rect ? rect.bottom + 12 : 100;
+
+  overlay.innerHTML = `
+    ${rect ? `<div class="tour-spotlight" style="left:${rect.left-4}px;top:${rect.top-4}px;width:${rect.width+8}px;height:${rect.height+8}px"></div>` : ''}
+    <div class="tour-tooltip" style="left:${tooltipLeft}px;top:${tooltipTop}px">
+      <div class="tour-tooltip-title">${step.title}</div>
+      <div class="tour-tooltip-desc">${step.desc}</div>
+      <div class="tour-tooltip-nav">
+        <div class="tour-step-dots">${dots}</div>
+        <div style="display:flex;gap:8px">
+          ${tourStep > 0 ? `<button class="tour-btn" onclick="tourPrev()">←</button>` : ''}
+          ${tourStep < TOUR_STEPS.length - 1
+            ? `<button class="tour-btn primary" onclick="tourNext()">Next →</button>`
+            : `<button class="tour-btn primary" onclick="endTour()">Done</button>`
+          }
+        </div>
+      </div>
+    </div>`;
+}
+
+window.tourNext = function() { tourStep++; showTourStep(); };
+window.tourPrev = function() { tourStep--; showTourStep(); };
+window.endTour = function() {
+  document.getElementById('tour-overlay')?.classList.add('hidden');
+  track('Demo Tour Completed');
+};
+
+// ── Boot ───────────────────────────────────────────────────────
+if (IS_DEMO) {
+  initDemo().catch(err => {
+    showToast('Demo failed to initialize.', 'error');
+    logClient('error', 'init', 'Demo init failed', { error: String(err) });
+  });
+} else {
+  init().catch(err => {
+    showToast('App failed to initialize.', 'error');
+    logClient('error', 'init', 'App init failed', { error: String(err) });
+  });
+}
+
+if (!TOUR_MODE) {
+  clearOverlays();
+}
+
+syncDemoBannerOffset();
+
+// Track funnel events
+const _origRenderLogin = renderLogin;
+renderLogin = function() { track('Viewed Login'); _origRenderLogin(); };
+
+const _origRenderSignup = renderSignup;
+renderSignup = function(step) { if (!step || step === 1) track('Viewed Signup'); _origRenderSignup(step); };
+
+// Expose functions called from inline onclick handlers
+window.renderLogin = renderLogin;
+window.renderSignup = renderSignup;
+window.renderSettings = renderSettings;
+window.renderOnboarding = renderOnboarding;
+window.showPricingModal = showPricingModal;
+window.hidePricingModal = hidePricingModal;
+
+// Init Lucide icons after DOM render
+setTimeout(() => { if (window.lucide) lucide.createIcons(); }, 50);
+</script>
+</body>
+</html>

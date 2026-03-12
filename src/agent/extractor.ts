@@ -1,0 +1,210 @@
+// ─────────────────────────────────────────────────────────────
+// RivalHQ — Goal Templates & URL Discovery
+// ─────────────────────────────────────────────────────────────
+
+import type { DataSource } from "../types/index.js";
+
+export const GOALS: Record<string, string> = {
+  pricing: `Navigate to this page and extract ALL pricing information.
+Return as JSON with this exact structure:
+{
+  "tiers": [{ "name": string, "price_monthly": number|null, "price_annual": number|null,
+              "currency": "USD", "is_custom": boolean, "features": string[] }],
+  "has_free_tier": boolean,
+  "trial_days": number|null,
+  "pricing_model": "per_seat"|"usage"|"flat"|"tiered"|"unknown"
+}
+If price is "Contact us" or "Custom", set is_custom: true and price_monthly: null.
+Extract ALL visible feature bullet points for each tier.`,
+
+  jobs: `Navigate to this careers or jobs page and extract ALL open positions.
+Return as JSON:
+{
+  "total_open_roles": number,
+  "department_breakdown": { "Engineering": 12, "Sales": 8 },
+  "notable_roles": ["VP of AI", "Head of Enterprise Sales"],
+  "is_actively_hiring": boolean
+}
+If multiple pages exist, note the total count shown on the page.
+Classify roles into: Engineering, ML/AI, Sales, Marketing, Product, CustomerSuccess, Finance, HR, Other`,
+
+  changelog: `Navigate to this changelog or releases page and extract recent updates.
+Return as JSON:
+{
+  "recent_releases": [{ "title": string, "date": string, "type": "feature"|"fix"|"improvement"|"unknown", "summary": string }],
+  "release_velocity": number,
+  "recent_focus_areas": string[]
+}
+Extract up to 15 most recent entries. Estimate release_velocity as releases per month.
+Infer focus_areas from what types of things are being built (e.g., "AI features", "Enterprise", "Performance").`,
+
+  reviews_g2: `Search for this company on G2.com and extract their review summary.
+The URL will be a G2 search page. Find the company listing and extract:
+{
+  "platform": "g2",
+  "overall_score": number|null,
+  "total_reviews": number|null,
+  "top_praises": string[],
+  "top_complaints": string[],
+  "sentiment": "positive"|"mixed"|"negative"
+}
+Extract the top 5 things users praise and top 5 complaints from visible reviews.`,
+
+  reviews_trustpilot: `Extract review data from this Trustpilot page.
+{
+  "platform": "trustpilot",
+  "overall_score": number|null,
+  "total_reviews": number|null,
+  "top_praises": string[],
+  "top_complaints": string[],
+  "sentiment": "positive"|"mixed"|"negative"
+}
+Extract the top 5 things users praise and top 5 complaints from visible reviews.`,
+
+  blog: `Navigate to this blog or news section and extract the most recent posts.
+Return as JSON:
+{
+  "recent_posts": [{ "title": string, "date": string, "url": string, "summary": string }],
+  "posting_frequency": "daily"|"weekly"|"monthly"|"irregular",
+  "focus_areas": string[]
+}
+Extract up to 10 most recent posts. Infer focus_areas from post topics (e.g. "AI features", "Enterprise", "Integrations", "Customer Stories").`,
+
+  news: `Search this page for recent news and press coverage about the company.
+Return as JSON:
+{
+  "recent_news": [{ "headline": string, "source": string, "date": string, "summary": string, "sentiment": "positive"|"neutral"|"negative" }],
+  "total_found": number,
+  "overall_sentiment": "positive"|"mixed"|"negative",
+  "key_themes": string[]
+}
+Extract up to 10 recent articles. Focus on funding rounds, product launches, partnerships, leadership changes, controversies. key_themes should capture what's happening (e.g. "Series B funding", "Market expansion", "Layoffs").`,
+
+  reddit: `Search this Reddit page for discussions and mentions of the company. Extract honest community sentiment.
+Return as JSON:
+{
+  "subreddits_found": string[],
+  "total_mentions": number,
+  "top_praises": string[],
+  "top_complaints": string[],
+  "sentiment": "positive"|"mixed"|"negative",
+  "notable_threads": string[]
+}
+Look for authentic user opinions — praise, complaints, comparisons to alternatives, and feature requests. notable_threads should list thread titles only.`,
+
+  producthunt: `Find this company's product on Product Hunt and extract data.
+Return as JSON:
+{
+  "product_name": string,
+  "tagline": string,
+  "upvotes": number|null,
+  "reviews_count": number|null,
+  "rating": number|null,
+  "top_praises": string[],
+  "top_complaints": string[],
+  "featured_in": string[],
+  "launch_date": string|null
+}
+If multiple products found, pick the main/most upvoted one. Extract up to 5 praises and 5 complaints from visible reviews.`,
+
+  crunchbase: `Find this company on Crunchbase and extract funding and company data.
+Return as JSON:
+{
+  "funding_total": string|null,
+  "funding_rounds": [{"round": string, "amount": string|null, "date": string|null, "investors": string[]}],
+  "employee_count": string|null,
+  "founded_year": number|null,
+  "headquarters": string|null,
+  "key_investors": string[],
+  "revenue_range": string|null
+}
+Extract all visible funding rounds. If data is behind a paywall, extract whatever is publicly visible.`,
+
+  linkedin_company: `Visit this LinkedIn company page and extract company information.
+Return as JSON:
+{
+  "followers": number|null,
+  "employee_count": string|null,
+  "recent_posts": [{"text": string, "engagement": string}],
+  "specialties": string[],
+  "recent_activity_themes": string[]
+}
+Extract up to 5 recent posts. recent_activity_themes describes what they post about (e.g., "product launches", "hiring", "customer wins").`,
+};
+
+// Browser profile to use per source
+export const BROWSER_PROFILE: Record<string, "lite" | "stealth"> = {
+  pricing: "lite",
+  jobs: "lite",
+  changelog: "lite",
+  reviews_g2: "stealth",
+  reviews_trustpilot: "stealth",
+  twitter: "stealth",
+  linkedin: "stealth",
+  blog: "lite",
+  news: "stealth",
+  reddit: "stealth",
+  producthunt: "stealth",
+  crunchbase: "stealth",
+  linkedin_company: "stealth",
+};
+
+export function buildGoal(source: DataSource): string {
+  return GOALS[source] ?? `Extract all relevant data from this page and return it as JSON.`;
+}
+
+export function getBrowserProfile(source: DataSource): "lite" | "stealth" {
+  return BROWSER_PROFILE[source] ?? "lite";
+}
+
+/**
+ * Guess the URL for a given source type from the competitor's base URL.
+ * Falls back to external review platforms where needed.
+ */
+export function getSourceUrl(baseUrl: string, source: DataSource, companyName: string): string {
+  const encodedName = encodeURIComponent(companyName);
+
+  switch (source) {
+    case "pricing":
+      return `${baseUrl}/pricing`;
+
+    case "jobs":
+      return `${baseUrl}/careers`;
+
+    case "changelog":
+      return `${baseUrl}/changelog`;
+
+    case "reviews_g2":
+      return `https://www.g2.com/search#q=${encodedName}`;
+
+    case "reviews_trustpilot":
+      return `https://www.trustpilot.com/search?query=${encodedName}`;
+
+    case "twitter":
+      return `https://twitter.com/search?q=${encodedName}&f=live`;
+
+    case "linkedin":
+      return `https://www.linkedin.com/company/${encodedName.toLowerCase().replace(/%20/g, "-")}`;
+
+    case "blog":
+      return `${baseUrl}/blog`;
+
+    case "news":
+      return `https://news.google.com/search?q=${encodedName}+company&hl=en`;
+
+    case "reddit":
+      return `https://www.reddit.com/search/?q=${encodedName}&sort=new`;
+
+    case "producthunt":
+      return `https://www.producthunt.com/search?q=${encodedName}`;
+
+    case "crunchbase":
+      return `https://www.crunchbase.com/search/organizations/field/organizations/facet_ids/company?q=${encodedName}`;
+
+    case "linkedin_company":
+      return `https://www.linkedin.com/company/${encodedName.toLowerCase().replace(/%20/g, "-")}`;
+
+    default:
+      return baseUrl;
+  }
+}

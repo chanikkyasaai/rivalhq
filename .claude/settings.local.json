@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm install)",
+      "Bash(npm install --legacy-peer-deps)",
+      "Bash(npx tsc --noEmit)",
+      "Bash(wc -l /c/Users/Hp/Downloads/webstalker-project/webstalker/src/**/*.ts)",
+      "Bash(timeout 8 npm run dev)"
+    ]
+  }
+}

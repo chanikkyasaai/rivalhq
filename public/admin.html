@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RivalHQ — Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<style>
+:root {
+  --bg: #060608;
+  --bg2: #0d0d10;
+  --bg3: #14141a;
+  --border: rgba(255,255,255,0.07);
+  --red: #FF3B30;
+  --red-dim: rgba(255,59,48,0.15);
+  --border-red: rgba(255,59,48,0.25);
+  --white: #F0EEE9;
+  --muted: #4A4A5A;
+  --steel: #2A2A38;
+  --green: #30D158;
+  --amber: #FF9500;
+  --mono: 'IBM Plex Mono', monospace;
+  --sans: 'Syne', sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { height: 100%; }
+body { background: var(--bg); color: var(--white); font-family: var(--sans); min-height: 100vh; }
+
+/* ── LOGIN ── */
+.admin-login { display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+.login-box { width: 360px; border: 1px solid var(--border-red); background: var(--bg2); padding: 40px; }
+.login-logo { font-family: var(--mono); font-size: 10px; letter-spacing: 0.2em; color: var(--red); text-transform: uppercase; margin-bottom: 8px; }
+.login-title { font-size: 20px; font-weight: 700; margin-bottom: 24px; }
+.form-group { margin-bottom: 16px; }
+label { display: block; font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+input { width: 100%; background: var(--bg3); border: 1px solid var(--border); color: var(--white); font-family: var(--mono); font-size: 13px; padding: 10px 12px; outline: none; transition: border-color 0.15s; }
+input:focus { border-color: var(--red); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 20px; font-family: var(--mono); font-size: 12px; letter-spacing: 0.05em; font-weight: 500; cursor: pointer; border: none; transition: all 0.15s; }
+.btn-red { background: var(--red); color: #fff; width: 100%; }
+.btn-red:hover { background: #ff5147; }
+.error-msg { color: var(--red); font-family: var(--mono); font-size: 11px; margin-top: 10px; }
+
+/* ── LAYOUT ── */
+.admin-wrap { display: flex; min-height: 100vh; }
+.admin-sidebar { width: 200px; background: var(--bg2); border-right: 1px solid var(--border); flex-shrink: 0; display: flex; flex-direction: column; }
+.admin-sidebar-logo { padding: 20px 16px; border-bottom: 1px solid var(--border); }
+.admin-sidebar-logo-mark { font-family: var(--mono); font-size: 9px; letter-spacing: 0.2em; color: var(--red); text-transform: uppercase; }
+.admin-sidebar-title { font-size: 13px; font-weight: 700; margin-top: 4px; }
+.admin-nav { padding: 12px 8px; flex: 1; }
+.admin-nav-item { display: flex; align-items: center; gap: 10px; padding: 9px 10px; font-size: 12px; cursor: pointer; border-radius: 4px; color: var(--muted); transition: all 0.1s; margin-bottom: 2px; }
+.admin-nav-item:hover { background: var(--bg3); color: var(--white); }
+.admin-nav-item.active { background: var(--red-dim); color: var(--red); border: 1px solid var(--border-red); }
+.admin-nav-item svg { flex-shrink: 0; }
+.admin-sidebar-footer { padding: 12px 16px; border-top: 1px solid var(--border); font-family: var(--mono); font-size: 9px; color: var(--muted); }
+
+/* ── MAIN ── */
+.admin-main { flex: 1; overflow-y: auto; }
+.admin-topbar { padding: 16px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+.admin-topbar-title { font-size: 16px; font-weight: 700; }
+.admin-topbar-meta { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+.admin-content { padding: 24px; }
+
+/* ── STATS GRID ── */
+.stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 32px; }
+.stat-card { border: 1px solid var(--border); background: var(--bg2); padding: 20px; }
+.stat-card-label { font-family: var(--mono); font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.stat-card-value { font-family: var(--mono); font-size: 36px; font-weight: 600; color: var(--red); line-height: 1; }
+
+/* ── TABLE ── */
+.admin-table-wrap { border: 1px solid var(--border); background: var(--bg2); overflow: hidden; }
+.admin-table { width: 100%; border-collapse: collapse; }
+.admin-table th { font-family: var(--mono); font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--border); }
+.admin-table td { font-family: var(--mono); font-size: 11px; padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,0.03); vertical-align: middle; }
+.admin-table tr:last-child td { border-bottom: none; }
+.admin-table tr:hover td { background: var(--bg3); }
+.status-badge { display: inline-block; font-family: var(--mono); font-size: 8px; font-weight: 700; padding: 2px 6px; letter-spacing: 0.05em; }
+.status-complete { background: rgba(48,209,88,0.15); color: var(--green); }
+.status-running { background: rgba(255,59,48,0.15); color: var(--red); }
+.status-queued { background: rgba(255,149,0,0.15); color: var(--amber); }
+.status-error { background: rgba(255,59,48,0.2); color: var(--red); }
+.btn-delete { background: none; border: 1px solid rgba(255,59,48,0.2); color: var(--red); font-family: var(--mono); font-size: 10px; padding: 4px 8px; cursor: pointer; transition: all 0.1s; display: inline-flex; align-items: center; gap: 4px; }
+.btn-delete:hover { background: var(--red-dim); }
+.btn-inspect { background: none; border: 1px solid rgba(255,255,255,0.18); color: var(--white); font-family: var(--mono); font-size: 10px; padding: 4px 8px; cursor: pointer; transition: all 0.1s; display: inline-flex; align-items: center; gap: 4px; margin-right: 6px; }
+.btn-inspect:hover { background: var(--bg3); }
+.section-title { font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 12px; }
+.system-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.system-card { border: 1px solid var(--border); background: var(--bg2); padding: 20px; }
+.system-row { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.system-row:last-child { border-bottom: none; }
+.system-row-label { color: var(--muted); }
+.system-row-value { color: var(--white); }
+.hidden { display: none !important; }
+.loading { padding: 40px; text-align: center; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- Login -->
+
+<div id="login-screen" class="admin-login">
+  <div class="login-box">
+    <div class="login-logo">RivalHQ</div>
+    <div class="login-title">Admin Access</div>
+    <div class="form-group">
+      <label>Admin Token</label>
+      <input type="password" id="token-input" placeholder="Enter admin secret" />
+    </div>
+    <div id="login-error" class="error-msg"></div>
+    <button class="btn btn-red" onclick="doAdminLogin()">Authenticate →</button>
+  </div>
+</div>
+
+<!-- Admin App -->
+<div id="admin-app" class="admin-wrap hidden">
+  <div class="admin-sidebar">
+    <div class="admin-sidebar-logo">
+      <div class="admin-sidebar-logo-mark">Admin</div>
+      <div class="admin-sidebar-title">RivalHQ</div>
+    </div>
+    <nav class="admin-nav">
+      <div class="admin-nav-item active" onclick="showTab('overview')">
+        <i data-lucide="layout-dashboard" width="14" height="14"></i>Overview
+      </div>
+      <div class="admin-nav-item" onclick="showTab('users')">
+        <i data-lucide="users" width="14" height="14"></i>Users
+      </div>
+      <div class="admin-nav-item" onclick="showTab('scans')">
+        <i data-lucide="activity" width="14" height="14"></i>Scans
+      </div>
+      <div class="admin-nav-item" onclick="showTab('system')">
+        <i data-lucide="server" width="14" height="14"></i>System
+      </div>
+      <div class="admin-nav-item" onclick="showTab('logs')">
+        <i data-lucide="file-warning" width="14" height="14"></i>Logs
+      </div>
+    </nav>
+    <div class="admin-sidebar-footer" id="sidebar-footer">Connected</div>
+  </div>
+  <div class="admin-main">
+    <div class="admin-topbar">
+      <div class="admin-topbar-title" id="page-title">Overview</div>
+      <div class="admin-topbar-meta" id="page-meta"></div>
+    </div>
+    <div class="admin-content" id="admin-content">
+      <div class="loading">Loading...</div>
+    </div>
+  </div>
+</div>
+
+<script>
+let adminToken = '';
+const API = (path) => fetch('/api/admin' + path, {
+  headers: { 'x-admin-token': adminToken }
+}).then(r => r.json());
+
+function doAdminLogin() {
+  const t = document.getElementById('token-input').value.trim();
+  if (!t) { document.getElementById('login-error').textContent = 'Token required'; return; }
+  adminToken = t;
+  localStorage.setItem('ws-admin-token', t);
+  verifyAndLoad();
+}
+
+async function verifyAndLoad() {
+  const data = await API('/overview').catch(() => null);
+  if (!data || data.error) {
+    document.getElementById('login-error').textContent = 'Invalid token or server error';
+    adminToken = '';
+    return;
+  }
+  document.getElementById('login-screen').classList.add('hidden');
+  document.getElementById('admin-app').classList.remove('hidden');
+  lucide.createIcons();
+  loadOverview(data);
+}
+
+function showTab(tab) {
+  document.querySelectorAll('.admin-nav-item').forEach(el => el.classList.remove('active'));
+  const el = document.querySelector(`.admin-nav-item[onclick="showTab('${tab}')"]`);
+  if (el) el.classList.add('active');
+  const titles = { overview: 'Overview', users: 'Users', scans: 'Scans', system: 'System', logs: 'Logs' };
+  document.getElementById('page-title').textContent = titles[tab] || tab;
+  document.getElementById('admin-content').innerHTML = '<div class="loading">Loading...</div>';
+
+  if (tab === 'overview') API('/overview').then(loadOverview);
+  if (tab === 'users') API('/users').then(loadUsers);
+  if (tab === 'scans') API('/scans').then(loadScans);
+  if (tab === 'system') API('/system').then(loadSystem);
+  if (tab === 'logs') API('/logs').then(loadLogs);
+}
+
+function loadOverview(data) {
+  document.getElementById('page-meta').textContent = 'Last refreshed: ' + new Date().toLocaleTimeString();
+  document.getElementById('admin-content').innerHTML = `
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-card-label">Total Users</div><div class="stat-card-value">${data.users ?? 0}</div></div>
+      <div class="stat-card"><div class="stat-card-label">Organizations</div><div class="stat-card-value">${data.organizations ?? 0}</div></div>
+      <div class="stat-card"><div class="stat-card-label">Competitors</div><div class="stat-card-value">${data.competitors ?? 0}</div></div>
+      <div class="stat-card"><div class="stat-card-label">Total Scans</div><div class="stat-card-value">${data.scans ?? 0}</div></div>
+    </div>
+    <p style="font-family:var(--mono);font-size:11px;color:var(--muted)">Use the tabs on the left to drill into users, scans, or system health.</p>`;
+}
+
+function loadUsers(data) {
+  const users = data.users ?? [];
+  document.getElementById('page-meta').textContent = users.length + ' users';
+  document.getElementById('admin-content').innerHTML = `
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr><th>Name</th><th>Email</th><th>Verified</th><th>Joined</th><th></th></tr>
+        </thead>
+        <tbody>
+          ${users.map(u => `
+            <tr>
+              <td>${esc(u.name)}</td>
+              <td>${esc(u.email)}</td>
+              <td>${u.emailVerified ? '<span class="status-badge status-complete">YES</span>' : '<span class="status-badge status-error">NO</span>'}</td>
+              <td>${new Date(u.createdAt).toLocaleDateString()}</td>
+              <td>
+                <button class="btn-inspect" onclick="inspectUser('${esc(u.id)}')">
+                  <i data-lucide="search" width="10" height="10"></i>Inspect
+                </button>
+                <button class="btn-delete" onclick="deleteUser('${esc(u.id)}', '${esc(u.email)}')">
+                <i data-lucide="trash-2" width="10" height="10"></i>Delete
+                </button>
+              </td>
+            </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`;
+  lucide.createIcons();
+}
+
+async function inspectUser(id) {
+  const data = await API('/users/' + id + '/detail').catch(() => null);
+  if (!data || data.error) {
+    alert('Failed to load user detail');
+    return;
+  }
+
+  const logs = data.recent_logs ?? [];
+  const usage = data.usage ?? {};
+  const role = data.org?.role ?? '—';
+
+  document.getElementById('admin-content').innerHTML = `
+    <div class="system-grid" style="margin-bottom:16px">
+      <div class="system-card">
+        <div class="section-title">User</div>
+        <div class="system-row"><span class="system-row-label">Name</span><span class="system-row-value">${esc(data.user?.name ?? '')}</span></div>
+        <div class="system-row"><span class="system-row-label">Email</span><span class="system-row-value">${esc(data.user?.email ?? '')}</span></div>
+        <div class="system-row"><span class="system-row-label">Role</span><span class="system-row-value">${esc(role)}</span></div>
+        <div class="system-row"><span class="system-row-label">Created</span><span class="system-row-value">${new Date(data.user?.createdAt).toLocaleString()}</span></div>
+      </div>
+      <div class="system-card">
+        <div class="section-title">Usage</div>
+        <div class="system-row"><span class="system-row-label">Scans</span><span class="system-row-value">${usage.scans ?? 0}</span></div>
+        <div class="system-row"><span class="system-row-label">Competitors</span><span class="system-row-value">${usage.active_competitors ?? 0}</span></div>
+        <div class="system-row"><span class="system-row-label">Flow Events</span><span class="system-row-value">${usage.flow_events ?? 0}</span></div>
+        <div class="system-row"><span class="system-row-label">Error Events</span><span class="system-row-value" style="color:var(--red)">${usage.error_events ?? 0}</span></div>
+      </div>
+    </div>
+    <div class="section-title">Recent User Logs</div>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead><tr><th>Time</th><th>Level</th><th>Category</th><th>Route</th><th>Message</th></tr></thead>
+        <tbody>
+          ${logs.map(l => `<tr>
+            <td>${new Date(l.createdAt).toLocaleString()}</td>
+            <td><span class="status-badge ${l.level === 'error' ? 'status-error' : (l.level === 'warn' ? 'status-queued' : 'status-complete')}">${String(l.level).toUpperCase()}</span></td>
+            <td>${esc(l.category ?? '')}</td>
+            <td>${esc(l.route ?? '—')}</td>
+            <td>${esc(l.message ?? '')}</td>
+          </tr>`).join('') || '<tr><td colspan="5">No logs</td></tr>'}
+        </tbody>
+      </table>
+    </div>
+    <div style="margin-top:12px"><button class="btn-delete" onclick="showTab('users')">← Back to users</button></div>
+  `;
+}
+
+async function deleteUser(id, email) {
+  if (!confirm('Delete user ' + email + '?')) return;
+  await fetch('/api/admin/users/' + id, { method: 'DELETE', headers: { 'x-admin-token': adminToken } });
+  showTab('users');
+}
+
+function loadScans(data) {
+  const scans = data.scans ?? [];
+  document.getElementById('page-meta').textContent = scans.length + ' scans (last 100)';
+  document.getElementById('admin-content').innerHTML = `
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr><th>Scan ID</th><th>Status</th><th>Progress</th><th>Error</th><th>Created</th></tr>
+        </thead>
+        <tbody>
+          ${scans.map(s => `
+            <tr>
+              <td>${esc(s.id.substring(0, 8))}...</td>
+              <td><span class="status-badge status-${s.status}">${s.status.toUpperCase()}</span></td>
+              <td>${s.progress ?? 0}%</td>
+              <td>${s.error ? '<span style="color:var(--red)">' + esc(s.error.substring(0, 60)) + '</span>' : '—'}</td>
+              <td>${new Date(s.createdAt).toLocaleString()}</td>
+            </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+function loadSystem(data) {
+  const uptime = data.uptime_s ?? 0;
+  const uptimeStr = uptime > 3600
+    ? Math.floor(uptime / 3600) + 'h ' + Math.floor((uptime % 3600) / 60) + 'm'
+    : Math.floor(uptime / 60) + 'm ' + (uptime % 60) + 's';
+
+  document.getElementById('admin-content').innerHTML = `
+    <div class="system-grid">
+      <div>
+        <div class="section-title">Runtime</div>
+        <div class="system-card">
+          <div class="system-row"><span class="system-row-label">Node Version</span><span class="system-row-value">${esc(data.node_version ?? '—')}</span></div>
+          <div class="system-row"><span class="system-row-label">Environment</span><span class="system-row-value">${esc(data.env ?? '—')}</span></div>
+          <div class="system-row"><span class="system-row-label">Uptime</span><span class="system-row-value">${uptimeStr}</span></div>
+        </div>
+      </div>
+      <div>
+        <div class="section-title">Memory</div>
+        <div class="system-card">
+          <div class="system-row"><span class="system-row-label">RSS</span><span class="system-row-value">${data.memory?.rss_mb ?? 0} MB</span></div>
+          <div class="system-row"><span class="system-row-label">Heap Used</span><span class="system-row-value">${data.memory?.heap_used_mb ?? 0} MB</span></div>
+          <div class="system-row"><span class="system-row-label">Heap Total</span><span class="system-row-value">${data.memory?.heap_total_mb ?? 0} MB</span></div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function loadLogs(data) {
+  const logs = data.logs ?? [];
+  const grouped = data.grouped_by_user ?? {};
+  const usersSummary = Object.entries(grouped)
+    .map(([uid, info]) => `<tr><td>${esc(uid)}</td><td>${info.total}</td><td style="color:var(--red)">${info.errors}</td></tr>`)
+    .join('');
+
+  document.getElementById('page-meta').textContent = (data.total ?? logs.length) + ' log events';
+  document.getElementById('admin-content').innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>User</th><th>Total</th><th>Errors</th></tr></thead>
+          <tbody>${usersSummary || '<tr><td colspan="3">No logs</td></tr>'}</tbody>
+        </table>
+      </div>
+      <div class="system-card">
+        <div class="system-row"><span class="system-row-label">Tip</span><span class="system-row-value">Use /api/admin/logs?user_id=&lt;id&gt;</span></div>
+        <div class="system-row"><span class="system-row-label">Contains</span><span class="system-row-value">UI flow + errors</span></div>
+        <div class="system-row"><span class="system-row-label">Grouped</span><span class="system-row-value">By user ID</span></div>
+      </div>
+    </div>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr><th>Time</th><th>User</th><th>Level</th><th>Category</th><th>Route</th><th>Message</th></tr>
+        </thead>
+        <tbody>
+          ${logs.map(l => `
+            <tr>
+              <td>${new Date(l.createdAt).toLocaleString()}</td>
+              <td>${esc(l.userId)}</td>
+              <td><span class="status-badge ${l.level === 'error' ? 'status-error' : (l.level === 'warn' ? 'status-queued' : 'status-complete')}">${String(l.level).toUpperCase()}</span></td>
+              <td>${esc(l.category ?? '')}</td>
+              <td>${esc(l.route ?? '—')}</td>
+              <td>${esc(l.message ?? '')}</td>
+            </tr>`).join('') || '<tr><td colspan="6">No logs</td></tr>'}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+function esc(str) {
+  return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// Auto-load if token saved
+const saved = localStorage.getItem('ws-admin-token');
+if (saved) {
+  adminToken = saved;
+  verifyAndLoad();
+}
+
+// Enter to login
+document.getElementById('token-input')?.addEventListener('keydown', e => {
+  if (e.key === 'Enter') doAdminLogin();
+});
+</script>
+</body>
+</html>

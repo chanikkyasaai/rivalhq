@@ -1,0 +1,681 @@
+// ─────────────────────────────────────────────────────────────
+// RivalHQ — Org, Company & Competitor Management Routes
+// ─────────────────────────────────────────────────────────────
+
+import { Hono } from "hono";
+import { z } from "zod";
+import { requireAuth } from "../auth/middleware.js";
+import {
+  createOrganization,
+  createUserCompany,
+  getUserCompany,
+  updateUserCompany,
+  createCompetitor,
+  listCompetitors,
+  getCompetitor,
+  updateCompetitor,
+  softDeleteCompetitor,
+  getLatestScan,
+  upsertSchedule,
+  createScan,
+  getMarketAnalysis,
+  getCompetitorKnowledgeEntries,
+} from "../storage/index.js";
+import { addScanJob } from "../queue/index.js";
+import { normalizeUrl, isValidUrl, checkSSRF, withTimeout } from "../utils/helpers.js";
+import { auth } from "../auth/index.js";
+import { db } from "../db/index.js";
+import { orgMembers, discoverySessions, competitors as competitorsTable, scans as scansTable } from "../db/schema.js";
+import { eq } from "drizzle-orm";
+import { logger } from "../utils/logger.js";
+import type { DataSource, MarketPosition, CompetitorCandidate } from "../types/index.js";
+import {
+  generateSearchQueries,
+  searchForCompetitors,
+  classifyCandidates,
+  assessLandscape,
+} from "../agent/discovery.js";
+import { refreshMarketSynthesis } from "../queue/worker.js";
+
+export const orgApi = new Hono();
+
+// ── Auth passthrough ──────────────────────────────────────────
+
+orgApi.all("/auth/*", (c) => auth.handler(c.req.raw));
+
+// ── Setup (first-time onboarding) ────────────────────────────
+
+const SetupSchema = z.object({
+  org_name: z.string().min(1).max(100),
+  company_name: z.string().min(1).max(100),
+  company_url: z.string(),
+  description: z.string().min(10).max(1000),
+  target_market: z.string().min(1).max(200),
+  key_strengths: z.array(z.string()).min(1).max(10),
+});
+
+orgApi.post("/setup", async (c) => {
+  const session = await auth.api.getSession({ headers: c.req.raw.headers });
+  if (!session?.user) return c.json({ error: "Unauthorized" }, 401);
+
+  const body = await c.req.json().catch(() => null);
+  const parsed = SetupSchema.safeParse(body);
+  if (!parsed.success) return c.json({ error: parsed.error.flatten().fieldErrors }, 400);
+
+  const { org_name, company_name, company_url, description, target_market, key_strengths } =
+    parsed.data;
+
+  const url = normalizeUrl(company_url);
+  if (!isValidUrl(url) || !checkSSRF(url)) {
+    return c.json({ error: "Invalid company URL" }, 400);
+  }
+
+  // Check if user already has an org
+  const existing = await db.query.orgMembers.findFirst({
+    where: eq(orgMembers.userId, session.user.id),
+  });
+  if (existing) {
+    return c.json({ error: "Setup already complete" }, 409);
+  }
+
+  const org = await createOrganization(org_name, session.user.id);
+  const company = await createUserCompany(org.id, {
+    name: company_name,
+    url,
+    description,
+    targetMarket: target_market,
+    keyStrengths: key_strengths,
+  });
+
+  return c.json({ org, company }, 201);
+});
+
+// ── Current user + org ────────────────────────────────────────
+
+orgApi.get("/me", requireAuth, async (c) => {
+  const session = await auth.api.getSession({ headers: c.req.raw.headers });
+  const orgId = c.get("orgId") as string;
+  const company = await getUserCompany(orgId);
+
+  return c.json({
+    user: session?.user,
+    org_id: orgId,
+    company,
+  });
+});
+
+// ── Company profile ───────────────────────────────────────────
+
+const UpdateCompanySchema = z.object({
+  name: z.string().min(1).max(100).optional(),
+  url: z.string().optional(),
+  description: z.string().min(10).max(1000).optional(),
+  target_market: z.string().max(200).optional(),
+  key_strengths: z.array(z.string()).max(10).optional(),
+  email_digest_enabled: z.boolean().optional(),
+  email_digest_frequency: z.enum(["daily", "weekly"]).optional(),
+});
+
+orgApi.put("/company", requireAuth, async (c) => {
+  const orgId = c.get("orgId") as string;
+  const body = await c.req.json().catch(() => null);
+  const parsed = UpdateCompanySchema.safeParse(body);
+  if (!parsed.success) return c.json({ error: parsed.error.flatten().fieldErrors }, 400);
+
+  const updates: Record<string, unknown> = {};
+  if (parsed.data.name) updates["name"] = parsed.data.name;
+  if (parsed.data.description) updates["description"] = parsed.data.description;
+  if (parsed.data.target_market) updates["targetMarket"] = parsed.data.target_market;
+  if (parsed.data.key_strengths) updates["keyStrengths"] = parsed.data.key_strengths;
+  if (parsed.data.url) {
+    const url = normalizeUrl(parsed.data.url);
+    if (!isValidUrl(url) || !checkSSRF(url)) return c.json({ error: "Invalid URL" }, 400);
+    updates["url"] = url;
+  }
+  if (parsed.data.email_digest_enabled !== undefined) {
+    updates["emailDigestEnabled"] = parsed.data.email_digest_enabled;
+  }
+  if (parsed.data.email_digest_frequency !== undefined) {
+    updates["emailDigestFrequency"] = parsed.data.email_digest_frequency;
+  }
+
+  const company = await updateUserCompany(orgId, updates as Parameters<typeof updateUserCompany>[1]);
+  return c.json({ company });
+});
+
+// ── Competitors ───────────────────────────────────────────────
+
+const ALL_SOURCES = z.enum([
+  "pricing", "jobs", "changelog",
+  "reviews_g2", "reviews_trustpilot",
+  "blog", "news", "reddit",
+  "producthunt", "crunchbase", "linkedin_company",
+]);
+
+const AddCompetitorSchema = z.object({
+  company_name: z.string().min(1).max(100),
+  base_url: z.string(),
+  sources: z
+    .array(ALL_SOURCES)
+    .min(1)
+    .max(11)
+    .default(["pricing", "jobs", "changelog"]),
+});
+
+orgApi.post("/competitors", requireAuth, async (c) => {
+  const orgId = c.get("orgId") as string;
+  const body = await c.req.json().catch(() => null);
+  const parsed = AddCompetitorSchema.safeParse(body);
+  if (!parsed.success) return c.json({ error: parsed.error.flatten().fieldErrors }, 400);
+
+  const url = normalizeUrl(parsed.data.base_url);
+  if (!isValidUrl(url) || !checkSSRF(url)) {
+    return c.json({ error: "Invalid or blocked URL" }, 400);
+  }
+
+  const competitor = await createCompetitor(
+    orgId,
+    parsed.data.company_name,
+    url,
+    parsed.data.sources as DataSource[]
+  );
+  return c.json({ competitor }, 201);
+});
+
+orgApi.get("/competitors", requireAuth, async (c) => {
+  const orgId = c.get("orgId") as string;
+  const list = await listCompetitors(orgId);
+  return c.json({ competitors: list });
+});
+
+orgApi.post("/company/analyze", requireAuth, async (c) => {
+  const orgId = c.get("orgId") as string;
+  const company = await getUserCompany(orgId);
+
+  if (!company) {
+    return c.json({ error: "Company profile not set up" }, 404);
+  }
+
+  const normalizedCompanyUrl = normalizeUrl(company.url);
+  if (!isValidUrl(normalizedCompanyUrl) || !checkSSRF(normalizedCompanyUrl)) {
+    return c.json({ error: "Invalid company URL" }, 400);
+  }
+
+  const competitors = await listCompetitors(orgId);
+  const existingSelf = competitors.find(
+    (comp) => normalizeUrl(comp.base_url) === normalizedCompanyUrl
+  );
+
+  const selfCompetitor =
+    existingSelf ??
+    (await createCompetitor(
+      orgId,
+      `${company.name} (Your Company)`,
+      normalizedCompanyUrl,
+      ["pricing", "jobs", "changelog", "reviews_g2", "reviews_trustpilot"]
+    ));
+
+  const scan = await createScan(selfCompetitor.id, orgId);
+  await addScanJob(scan.id, selfCompetitor.id, orgId, 5, true);
+
+  logger.info("Triggered self company analysis", {
+    orgId,
+    competitorId: selfCompetitor.id,
+    scanId: scan.id,
+  });
+
+  return c.json(
+    {
+      ok: true,
+      competitor: selfCompetitor,
+      scan_id: scan.id,
+    },
+    201
+  );
+});
+
+const UpdateCompetitorSchema = z.object({
+  company_name: z.string().min(1).max(100).optional(),
+  base_url: z.string().optional(),
+  sources: z
+    .array(ALL_SOURCES)
+    .min(1)
+    .max(11)
+    .optional(),
+  is_active: z.boolean().optional(),
+});
+
+orgApi.put("/competitors/:id", requireAuth, async (c) => {
+  const orgId = c.get("orgId") as string;
+  const id = (c.req.param("id") as string);
+  const body = await c.req.json().catch(() => null);
+  const parsed = UpdateCompetitorSchema.safeParse(body);
+  if (!parsed.success) return c.json({ error: parsed.error.flatten().fieldErrors }, 400);
+
+  const updates: Record<string, unknown> = {};
+  if (parsed.data.company_name) updates["companyName"] = parsed.data.company_name;
+  if (parsed.data.sources) updates["sources"] = parsed.data.sources;
+  if (parsed.data.is_active !== undefined) updates["isActive"] = parsed.data.is_active;
+  if (parsed.data.base_url) {
+    const url = normalizeUrl(parsed.data.base_url);
+    if (!isValidUrl(url) || !checkSSRF(url)) return c.json({ error: "Invalid URL" }, 400);
+    updates["baseUrl"] = url;
+  }
+
+  const competitor = await updateCompetitor(
+    id,
+    orgId,
+    updates as Parameters<typeof updateCompetitor>[2]
+  );
+  if (!competitor) return c.json({ error: "Not found" }, 404);
+  return c.json({ competitor });
+});
+
+orgApi.delete("/competitors/:id", requireAuth, async (c) => {
+  const orgId = c.get("orgId") as string;
+  const deleted = await softDeleteCompetitor((c.req.param("id") as string), orgId);
+  if (!deleted) return c.json({ error: "Not found" }, 404);
+  return c.json({ ok: true });
+});
+
+// ── Schedule ──────────────────────────────────────────────────
+
+const ScheduleSchema = z.object({
+  frequency: z.enum(["daily", "weekly", "manual"]),
+  trigger_now: z.boolean().optional().default(false),
+});
+
+orgApi.post("/competitors/:id/schedule", requireAuth, async (c) => {
+  const orgId = c.get("orgId") as string;
+  const competitorId = (c.req.param("id") as string);
+
+  const competitor = await getCompetitor(competitorId, orgId);
+  if (!competitor) return c.json({ error: "Not found" }, 404);
+
+  const body = await c.req.json().catch(() => null);
+  const parsed = ScheduleSchema.safeParse(body);
+  if (!parsed.success) return c.json({ error: parsed.error.flatten().fieldErrors }, 400);
+
+  const { frequency, trigger_now } = parsed.data;
+
+  let nextRunAt: Date | null = null;
+  if (frequency === "daily") {
+    nextRunAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  } else if (frequency === "weekly") {
+    nextRunAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  }
+
+  await upsertSchedule(competitorId, frequency, nextRunAt);
+
+  if (trigger_now) {
+    const scan = await createScan(competitorId, orgId);
+    await addScanJob(scan.id, competitorId, orgId);
+    logger.info("Triggered immediate scan", { scanId: scan.id, competitorId });
+    return c.json({ ok: true, scan_id: scan.id }, 201);
+  }
+
+  return c.json({ ok: true });
+});
+
+// ── Knowledge trail for a competitor ─────────────────────────
+
+orgApi.get("/competitors/:id/knowledge", requireAuth, async (c) => {
+  const orgId = c.get("orgId") as string;
+  const competitorId = (c.req.param("id") as string);
+
+  const competitor = await getCompetitor(competitorId, orgId);
+  if (!competitor) return c.json({ error: "Not found" }, 404);
+
+  const entries = await getCompetitorKnowledgeEntries(competitorId, orgId, 20);
+  return c.json({ entries });
+});
+
+// ── Latest scan for a competitor ──────────────────────────────
+
+orgApi.get("/competitors/:id/latest", requireAuth, async (c) => {
+  const orgId = c.get("orgId") as string;
+  const competitorId = (c.req.param("id") as string);
+
+  const scan = await getLatestScan(competitorId, orgId);
+  if (!scan) return c.json({ scan: null });
+  return c.json({ scan });
+});
+
+// ── War Room ──────────────────────────────────────────────────
+
+orgApi.get("/warroom", requireAuth, async (c) => {
+  const orgId = c.get("orgId") as string;
+
+  const [company, competitorList, marketAnalysis] = await Promise.all([
+    getUserCompany(orgId),
+    listCompetitors(orgId),
+    getMarketAnalysis(orgId),
+  ]);
+
+  if (!company) {
+    return c.json({ error: "Company profile not set up" }, 404);
+  }
+
+  const analyses = await Promise.all(
+    competitorList.map(async (comp) => {
+      const scan = await getLatestScan(comp.id, orgId);
+      return { competitor: comp, scan };
+    })
+  );
+
+  const completedAnalyses = analyses
+    .filter((a) => a.scan?.result)
+    .map((a) => a.scan!.result!);
+
+  // Use Claude-derived market position if available; fall back to heuristic
+  let market_position: MarketPosition = marketAnalysis?.market_position ?? "unknown";
+  if (!marketAnalysis && completedAnalyses.length > 0) {
+    const allSignals = completedAnalyses.flatMap((a) => a.signals);
+    const criticalCount = allSignals.filter((s) => s.severity === "critical").length;
+    const highCount = allSignals.filter((s) => s.severity === "high").length;
+    if (criticalCount === 0 && highCount < 2) market_position = "leading";
+    else if (criticalCount === 0) market_position = "competitive";
+    else market_position = "at_risk";
+  }
+
+  // Use Claude-derived narrative if available; fall back to heuristic
+  const overall_recommendation =
+    marketAnalysis?.overall_narrative ??
+    (completedAnalyses[0]
+      ? `Top priority: ${completedAnalyses[0].signals[0]?.recommended_action ?? "Run scans to generate recommendations."}`
+      : "Add competitors and run scans to generate strategic recommendations.");
+
+  return c.json({
+    your_company: company,
+    analyses: completedAnalyses,
+    competitors: competitorList,
+    overall_recommendation,
+    last_updated: new Date().toISOString(),
+    market_position,
+    market_analysis: marketAnalysis ?? null,
+  });
+});
+
+// ── Market Synthesis (manual trigger) ─────────────────────────
+
+orgApi.post("/market-synthesis", requireAuth, async (c) => {
+  const orgId = c.get("orgId") as string;
+
+  try {
+    await refreshMarketSynthesis(orgId);
+    const analysis = await getMarketAnalysis(orgId);
+    if (analysis) {
+      return c.json({ ok: true, generated_at: analysis.generated_at });
+    }
+    return c.json({ ok: false, reason: "insufficient_data" });
+  } catch (err) {
+    logger.error("Market synthesis route error", { error: String(err) });
+    return c.json({ ok: false, reason: "error" }, 500);
+  }
+});
+
+// ── Discovery: Start ──────────────────────────────────────────
+
+const DiscoveryStartSchema = z.object({
+  company_description: z.string().min(10).max(2000),
+  geography: z.enum(["local", "regional", "national", "global"]).default("national"),
+  context_text: z.string().max(5000).optional(),
+});
+
+orgApi.post("/discovery/start", requireAuth, async (c) => {
+  const orgId = c.get("orgId") as string;
+  const body = await c.req.json().catch(() => null);
+  const parsed = DiscoveryStartSchema.safeParse(body);
+  if (!parsed.success) return c.json({ error: parsed.error.flatten().fieldErrors }, 400);
+
+  const { company_description, geography, context_text } = parsed.data;
+
+  // Create session record
+  const [session] = await db
+    .insert(discoverySessions)
+    .values({
+      orgId,
+      companyDescription: company_description,
+      geography,
+      contextText: context_text ?? null,
+    })
+    .returning();
+
+  if (!session) return c.json({ error: "Failed to create discovery session" }, 500);
+
+  logger.info("Discovery started", { sessionId: session.id, orgId });
+
+  // Get user company for SSRF check on domain
+  const userCompany = await getUserCompany(orgId);
+  const userDomain = userCompany?.url;
+
+  try {
+    const result = await withTimeout(
+      async () => {
+        // Step 1: Generate queries
+        const queries = await generateSearchQueries(
+          company_description,
+          geography,
+          context_text
+        );
+        logger.info("Discovery queries generated", { sessionId: session.id, queries });
+
+        // Step 2: Search
+        const rawCandidates = await searchForCompetitors(queries, userDomain);
+        logger.info("Discovery raw candidates", { sessionId: session.id, count: rawCandidates.length });
+
+        // Step 3: Classify
+        const candidates = await classifyCandidates(rawCandidates, company_description, geography);
+        logger.info("Discovery classified", { sessionId: session.id, count: candidates.length });
+
+        return candidates;
+      },
+      60_000,
+      "Discovery timed out"
+    );
+
+    // Save candidates to session
+    await db
+      .update(discoverySessions)
+      .set({ candidates: result as unknown[] })
+      .where(eq(discoverySessions.id, session.id));
+
+    return c.json({ session_id: session.id, candidates: result });
+  } catch (err) {
+    logger.warn("Discovery timed out or failed, returning partial", { error: String(err) });
+
+    // Return session_id even on timeout so frontend can proceed
+    return c.json({
+      session_id: session.id,
+      candidates: [],
+      warning: "Discovery took too long. You can add competitors manually.",
+    });
+  }
+});
+
+// ── Discovery: Assess ─────────────────────────────────────────
+
+const DiscoveryAssessSchema = z.object({
+  session_id: z.string().uuid(),
+  selected_urls: z.array(z.string()).min(1).max(20),
+});
+
+orgApi.post("/discovery/assess", requireAuth, async (c) => {
+  const orgId = c.get("orgId") as string;
+  const body = await c.req.json().catch(() => null);
+  const parsed = DiscoveryAssessSchema.safeParse(body);
+  if (!parsed.success) return c.json({ error: parsed.error.flatten().fieldErrors }, 400);
+
+  const { session_id, selected_urls } = parsed.data;
+
+  // Load session
+  const session = await db.query.discoverySessions.findFirst({
+    where: eq(discoverySessions.id, session_id),
+  });
+  if (!session || session.orgId !== orgId) return c.json({ error: "Session not found" }, 404);
+
+  const allCandidates = (session.candidates as CompetitorCandidate[]) ?? [];
+
+  // Filter to selected ones; also include any manually-added URLs not in candidates
+  const selectedCandidates = selected_urls.map((url) => {
+    const found = allCandidates.find((c) => c.url === url);
+    return (
+      found ?? {
+        company_name: extractCompanyNameFromUrl(url),
+        url,
+        description: "",
+        similarity: "direct" as const,
+        reason: "Manually added",
+      }
+    );
+  });
+
+  // Get or build user company
+  const userCompany = await getUserCompany(orgId);
+  if (!userCompany) return c.json({ error: "Company profile not set up" }, 404);
+
+  // Assess landscape
+  const assessment = await assessLandscape(selectedCandidates, userCompany);
+
+  // Safety guard: never return null assessment without fallback
+  const finalAssessment = assessment ?? buildFallbackAssessment(selectedCandidates, userCompany);
+
+  // Auto-create competitor records for selected ones
+  const existingCompetitors = await listCompetitors(orgId);
+  const existingUrls = new Set(existingCompetitors.map((c) => extractDomain(c.base_url)));
+
+  const competitorIds: string[] = [];
+  for (const candidate of selectedCandidates) {
+    const domain = extractDomain(candidate.url);
+    if (existingUrls.has(domain)) {
+      // Already tracked — find existing id
+      const existing = existingCompetitors.find((c) => extractDomain(c.base_url) === domain);
+      if (existing) competitorIds.push(existing.id);
+      continue;
+    }
+
+    const url = normalizeUrl(candidate.url);
+    if (!isValidUrl(url) || !checkSSRF(url)) continue;
+
+    try {
+      const comp = await createCompetitor(
+        orgId,
+        candidate.company_name,
+        url,
+        ["pricing", "jobs", "changelog"] as DataSource[]
+      );
+      competitorIds.push(comp.id);
+    } catch (err) {
+      logger.warn("Failed to create competitor during discovery", { url, error: String(err) });
+    }
+  }
+
+  // Mark session complete
+  await db
+    .update(discoverySessions)
+    .set({ assessment: finalAssessment as unknown, completed: true })
+    .where(eq(discoverySessions.id, session_id));
+
+  logger.info("Discovery assessment complete", {
+    sessionId: session_id,
+    competitorIds: competitorIds.length,
+  });
+
+  return c.json({ assessment: finalAssessment, competitor_ids: competitorIds });
+});
+
+// ── Discovery: Status ─────────────────────────────────────────
+
+orgApi.get("/discovery/status/:session_id", requireAuth, async (c) => {
+  const orgId = c.get("orgId") as string;
+  const sessionId = c.req.param("session_id") as string;
+
+  const session = await db.query.discoverySessions.findFirst({
+    where: eq(discoverySessions.id, sessionId),
+  });
+
+  if (!session || session.orgId !== orgId) return c.json({ error: "Not found" }, 404);
+
+  return c.json({
+    session_id: session.id,
+    candidates: session.candidates,
+    assessment: session.assessment,
+    completed: session.completed,
+  });
+});
+
+// ── Reset Account ─────────────────────────────────────────────
+
+orgApi.post("/reset-account", requireAuth, async (c) => {
+  const orgId = c.get("orgId") as string;
+  try {
+    // Delete all scans for this org's competitors, then delete competitors
+    const orgCompetitors = await db
+      .select({ id: competitorsTable.id })
+      .from(competitorsTable)
+      .where(eq(competitorsTable.orgId, orgId));
+
+    for (const comp of orgCompetitors) {
+      await db.delete(scansTable).where(eq(scansTable.competitorId, comp.id));
+    }
+    await db.delete(competitorsTable).where(eq(competitorsTable.orgId, orgId));
+
+    logger.info("Account reset", { orgId });
+    return c.json({ ok: true });
+  } catch (err) {
+    logger.error("Reset account error", { error: String(err) });
+    return c.json({ error: "Reset failed" }, 500);
+  }
+});
+
+// ── Discovery helpers ─────────────────────────────────────────
+
+function extractDomain(url: string): string {
+  try {
+    return new URL(url.startsWith("http") ? url : `https://${url}`).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
+function extractCompanyNameFromUrl(url: string): string {
+  const domain = extractDomain(url);
+  return domain.split(".")[0]?.replace(/-/g, " ") ?? domain;
+}
+
+function buildFallbackAssessment(
+  candidates: CompetitorCandidate[],
+  userCompany: { name: string; url: string }
+) {
+  const count = candidates.length;
+  const plan = count <= 3 ? "starter" : count <= 10 ? "growth" : "enterprise";
+
+  return {
+    crowding_score: Math.min(count + 2, 10),
+    market_label: "Your market",
+    position: "emerging" as const,
+    position_description:
+      "Assessment could not be fully generated. Raw candidates are available for review.",
+    recommended_plan: plan as "starter" | "growth" | "enterprise",
+    recommendation_reason: `Based on ${count} competitors identified.`,
+    upgrade_trigger: "When your competitor count grows significantly.",
+    domain_ranking: [
+      ...candidates.map((c, i) => ({
+        company_name: c.company_name,
+        url: c.url,
+        rank: i + 2,
+        relative_strength: Math.max(20, 70 - i * 10),
+        strength_label: "Growing" as const,
+        is_user_company: false,
+      })),
+      {
+        company_name: userCompany.name,
+        url: userCompany.url,
+        rank: 1,
+        relative_strength: 50,
+        strength_label: "Emerging" as const,
+        is_user_company: true,
+      },
+    ],
+  };
+}
