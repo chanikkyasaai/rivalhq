@@ -908,6 +908,94 @@ let state = {
   },
 };
 
+let pendingAuthError = '';
+let pendingOnboardingError = '';
+
+function authErrorMessage(code) {
+  if (!code) return '';
+  const key = String(code).toLowerCase();
+  const map = {
+    unable_to_link_account: 'This Google account is already linked differently. Sign in with your original method or use another Google account.',
+    oauth_account_not_linked: 'This Google account is not linked yet. Sign in with email first, then link Google from account settings.',
+    access_denied: 'Google sign-in was canceled or denied. Please try again.',
+    invalid_request: 'OAuth request was invalid. Please retry.',
+    callback_error: 'Google callback failed. Please retry.',
+    state_mismatch: 'Your sign-in session expired or changed. Please click Google sign-in again.',
+    please_restart_the_process: 'Google sign-in timed out or became stale. Please start sign-in again.',
+    oauth_code_verification_failed: 'Google verification failed. Please try signing in again.',
+  };
+  return map[key] || `Sign-in error: ${code}`;
+}
+
+function getHashState() {
+  const raw = window.location.hash.replace(/^#\/?/, '');
+  const [routePart, ...queryParts] = raw.split('?');
+  const route = (routePart || 'warroom').toLowerCase();
+  const params = new URLSearchParams(queryParts.join('?'));
+  return { route, params };
+}
+
+function currentHash() {
+  return getHashState().route;
+}
+
+function companyConsistencyIssues(company) {
+  if (!company) return ['missing_company_profile'];
+  const issues = [];
+  if (!String(company.name ?? '').trim()) issues.push('missing_company_name');
+  if (!String(company.url ?? '').trim()) issues.push('missing_company_url');
+  if (String(company.description ?? '').trim().length < 10) issues.push('missing_company_description');
+  return issues;
+}
+
+function profileGateMessage(issues) {
+  if (!issues?.length) return '';
+  if (issues.includes('missing_company_profile')) {
+    return 'Complete your company profile to continue.';
+  }
+  const labels = [];
+  if (issues.includes('missing_company_name')) labels.push('company name');
+  if (issues.includes('missing_company_url')) labels.push('company website');
+  if (issues.includes('missing_company_description')) labels.push('company description');
+  return `Please complete: ${labels.join(', ')}.`;
+}
+
+function redirectToProfileCompletion(reason, company) {
+  const issues = companyConsistencyIssues(company);
+  if (!issues.length) return false;
+
+  pendingOnboardingError = profileGateMessage(issues);
+  if (company) {
+    state.company = company;
+    if (String(company.description ?? '').trim()) {
+      state.discovery.description = String(company.description).trim();
+    }
+  }
+  logClient('warn', 'flow', 'profile_consistency_gate', { reason, issues });
+  renderOnboarding(1);
+  return true;
+}
+
+function isNoOrgError(res) {
+  const msg = String(res?.data?.error ?? '');
+  return res?.status === 403 && msg.toLowerCase().includes('no organization found');
+}
+
+async function ensureSetupContext(payload = {}) {
+  const res = await api('POST', '/setup/ensure', payload);
+  if (!res.ok) {
+    logClient('error', 'flow', 'setup_ensure_failed', { status: res.status, data: res.data });
+    return null;
+  }
+  if (res.data?.company) {
+    state.company = res.data.company;
+    if (String(state.company?.description ?? '').trim()) {
+      state.discovery.description = String(state.company.description).trim();
+    }
+  }
+  return res.data;
+}
+
 function hasSelfBaseline() {
   return !!state.company?.self_analysis;
 }
@@ -1000,28 +1088,41 @@ function logClient(level, category, message, payload) {
 }
 
 // ── Hash Router ────────────────────────────────────────────────
-function currentHash() {
-  const h = window.location.hash.replace(/^#\/?/, '').toLowerCase();
-  return h || 'warroom';
-}
-
 function setHash(route) {
   history.replaceState(null, '', '/#/' + route);
 }
 
 async function init() {
-  const hash = currentHash();
-  logClient('info', 'flow', 'Route init', { hash });
+  const { route: hash, params } = getHashState();
+  logClient('info', 'flow', 'Route init', { hash, query: params.toString() });
+
+  pendingAuthError = authErrorMessage(params.get('error'));
 
   // Show auth pages immediately without checking session (for speed)
-  if (hash === 'login') { renderLogin(); return; }
+  if (hash === 'login') { renderLogin({ keepHash: true, authError: pendingAuthError }); return; }
   if (hash === 'signup') { renderSignup(); return; }
   if (hash === 'onboarding') {
     // Need session to onboard
     const s = await fetch('/api/auth/get-session', { credentials: 'include' });
     const sd = await s.json().catch(() => null);
-    if (!sd?.user) { renderLogin(); return; }
+    if (!sd?.user) { renderLogin({ authError: pendingAuthError }); return; }
     state.user = sd.user;
+
+    const ensured = await ensureSetupContext();
+    if (!ensured) {
+      renderLogin({ authError: 'Unable to initialize your account. Please sign in again.' });
+      return;
+    }
+
+    const me = await api('GET', '/me');
+    if (me.ok && me.data?.company) {
+      state.company = me.data.company;
+      if (redirectToProfileCompletion('onboarding_route', me.data.company)) return;
+    } else if (isNoOrgError(me)) {
+      const ensuredRetry = await ensureSetupContext();
+      if (ensuredRetry?.company && redirectToProfileCompletion('onboarding_route_ensure_retry', ensuredRetry.company)) return;
+    }
+
     renderOnboarding(1);
     return;
   }
@@ -1031,15 +1132,32 @@ async function init() {
   const sessionData = await session.json().catch(() => null);
 
   if (!sessionData?.user) {
-    renderLogin();
+    renderLogin({ authError: pendingAuthError });
     return;
   }
 
   state.user = sessionData.user;
+
+  const ensured = await ensureSetupContext();
+  if (!ensured) {
+    renderLogin({ authError: 'Account initialization failed. Please sign in again.' });
+    return;
+  }
+
   const me = await api('GET', '/me');
 
-  if (!me.ok || !me.data.company) {
-    renderSignup();
+  if (!me.ok) {
+    if (isNoOrgError(me)) {
+      const ensuredRetry = await ensureSetupContext();
+      if (ensuredRetry?.company && redirectToProfileCompletion('post_login_ensure_retry', ensuredRetry.company)) {
+        return;
+      }
+    }
+    renderLogin({ authError: 'Unable to load account. Please sign in again.' });
+    return;
+  }
+
+  if (redirectToProfileCompletion('post_login', me.data?.company ?? null)) {
     return;
   }
 
@@ -1084,9 +1202,48 @@ function navigate(page) {
   if (page === 'settings') { setHash('settings'); renderSettings(); return; }
 }
 
+async function startGoogleSignIn() {
+  try {
+    const res = await fetch('/api/auth/sign-in/social', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        provider: 'google',
+        callbackURL: `${window.location.origin}/`,
+        newUserCallbackURL: `${window.location.origin}/#/onboarding`,
+        errorCallbackURL: `${window.location.origin}/#/login`,
+        disableRedirect: true,
+      }),
+    });
+
+    if (!res.ok) {
+      const txt = await res.text().catch(() => 'Google sign-in failed');
+      showToast('Google sign-in failed. Check OAuth settings.', 'error');
+      logClient('error', 'auth', 'google_signin_failed', { status: res.status, body: txt.slice(0, 500) });
+      return;
+    }
+
+    const data = await res.json().catch(() => ({}));
+    if (!data?.url) {
+      showToast('Google sign-in URL not returned.', 'error');
+      logClient('error', 'auth', 'google_signin_missing_url', data ?? {});
+      return;
+    }
+
+    window.location.href = data.url;
+  } catch (error) {
+    showToast('Google sign-in failed. Please retry.', 'error');
+    logClient('error', 'auth', 'google_signin_exception', { error: String(error) });
+  }
+}
+
+window.startGoogleSignIn = startGoogleSignIn;
+
 // ── Login ──────────────────────────────────────────────────────
-function renderLogin() {
-  setHash('login');
+function renderLogin(opts = {}) {
+  if (!opts.keepHash) setHash('login');
+  const authErrorText = opts.authError || pendingAuthError || '';
   document.body.innerHTML = `
   <div class="auth-page">
     <div class="auth-box">
@@ -1094,20 +1251,21 @@ function renderLogin() {
       <div class="auth-logo">RivalHQ</div>
       <div class="auth-title">Sign in</div>
       <div class="auth-sub">Access your war room</div>
-      <button class="btn-google" onclick="window.location.href='/api/auth/signin/google'">
+      <button class="btn-google" onclick="startGoogleSignIn()">
         <svg width="16" height="16" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
         Continue with Google
       </button>
       <div class="or-divider">or</div>
       <div class="form-group"><label>Email</label><input id="l-email" type="email" placeholder="you@company.com" /></div>
       <div class="form-group"><label>Password</label><input id="l-pass" type="password" placeholder="••••••••" /></div>
-      <div id="l-error" class="error-msg"></div>
+      <div id="l-error" class="error-msg">${esc(authErrorText)}</div>
       <button class="btn btn-primary btn-full" style="margin-top:16px" onclick="doLogin()">Sign in →</button>
       <div style="margin-top:16px;text-align:center;font-size:12px;color:var(--muted)">
         No account? <a href="/#/signup" class="auth-link" onclick="event.preventDefault();renderSignup()">Sign up free</a>
       </div>
     </div>
   </div>`;
+  pendingAuthError = '';
   document.getElementById('l-email').addEventListener('keydown', e => e.key === 'Enter' && doLogin());
   document.getElementById('l-pass').addEventListener('keydown', e => e.key === 'Enter' && doLogin());
 }
@@ -1143,7 +1301,7 @@ function renderSignup(step = 1) {
         </div>
         <div class="auth-title">Create account</div>
         <div class="auth-sub">Step 1 of 2 — Your account</div>
-        <button class="btn-google" onclick="window.location.href='/api/auth/signin/google'">
+        <button class="btn-google" onclick="startGoogleSignIn()">
           <svg width="16" height="16" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
           Continue with Google
         </button>
@@ -1316,6 +1474,12 @@ function renderOnboardingStep1() {
       <div style="text-align:center;margin-top:12px;font-family:var(--mono);font-size:10px;color:var(--muted)">Takes 30–60 seconds</div>
     </div>
   </div>`;
+
+  if (pendingOnboardingError) {
+    const errEl = document.getElementById('ob1-error');
+    if (errEl) errEl.textContent = pendingOnboardingError;
+    pendingOnboardingError = '';
+  }
 }
 
 window.selectGeo = function(id) {
@@ -1340,7 +1504,7 @@ window.handleFileUpload = function(input) {
   reader.readAsText(file);
 };
 
-window.obStep1Next = function() {
+window.obStep1Next = async function() {
   const desc = document.getElementById('ob-desc').value.trim();
   if (desc.length < 10) {
     document.getElementById('ob1-error').textContent = 'Please describe your company (at least 10 characters)';
@@ -1349,6 +1513,30 @@ window.obStep1Next = function() {
   state.discovery.description = desc;
   const url = document.getElementById('ob-url')?.value?.trim();
   if (url) state.company = { ...state.company, url };
+
+  const ensured = await ensureSetupContext({
+    company_name: state.company?.name ?? state.user?.name ?? 'My Company',
+    company_url: url || state.company?.url || 'https://example.com',
+    description: desc,
+    target_market: state.company?.target_market || 'General market',
+    key_strengths: state.company?.key_strengths?.length
+      ? state.company.key_strengths
+      : ['Product quality'],
+  });
+  if (!ensured?.company) {
+    document.getElementById('ob1-error').textContent = 'Could not initialize your company profile. Please retry.';
+    return;
+  }
+
+  const updatePayload = { description: desc, ...(url ? { url } : {}) };
+  const saveRes = await api('PUT', '/company', updatePayload);
+  if (!saveRes.ok) {
+    document.getElementById('ob1-error').textContent = 'Could not save your company details. Please retry.';
+    logClient('error', 'onboarding', 'step1_company_save_failed', { status: saveRes.status, data: saveRes.data });
+    return;
+  }
+  state.company = saveRes.data.company ?? ensured.company;
+
   renderOnboardingFork();
 };
 
@@ -1495,6 +1683,11 @@ async function runDiscovery() {
   setDiscoveryStep(2);
 
   try {
+    const ensured = await ensureSetupContext();
+    if (!ensured?.company) {
+      throw new Error('setup_not_ready');
+    }
+
     const res = await api('POST', '/discovery/start', {
       company_description: state.discovery.description,
       geography: state.discovery.geography,
@@ -1510,13 +1703,19 @@ async function runDiscovery() {
     clearTimeout(timeoutTimer);
 
     if (res.ok) {
-      showToast('Market analysis requires 2+ completed competitor scans.', 'warn');
-      logClient('warn', 'market', 'Market synthesis trigger rejected', { response: res.data });
+      state.discovery.sessionId = res.data.session_id ?? null;
       state.discovery.candidates = res.data.candidates ?? [];
+    } else {
+      state.discovery.sessionId = null;
+      state.discovery.candidates = [];
+      showToast('Discovery could not complete. Add competitors manually.', 'warn');
+      logClient('warn', 'discovery', 'discovery_start_failed', { status: res.status, data: res.data });
     }
   } catch(e) {
     clearInterval(msgInterval);
     clearTimeout(timeoutTimer);
+    showToast('Discovery failed. You can still add competitors manually.', 'warn');
+    logClient('error', 'discovery', 'discovery_exception', { error: String(e) });
     state.discovery.candidates = [];
   }
 
@@ -1556,6 +1755,7 @@ function renderOnboardingStep3() {
       </div>
 
       <div class="candidate-count">Selected: <span id="selected-count">0</span> competitor${state.discovery.selected.size !== 1 ? 's' : ''}</div>
+      <div id="ob3-error" class="error-msg"></div>
 
       <button class="btn btn-primary" style="width:100%;padding:14px" id="ob3-next"
         onclick="obStep3Next()" disabled>Analyze my landscape →</button>
@@ -1634,8 +1834,20 @@ window.obStep3Next = async function() {
   renderOnboardingStep4Loading();
 
   const selected_urls = [...state.discovery.selected];
+  const effectiveSessionId =
+    state.discovery.sessionId && /^[0-9a-fA-F-]{36}$/.test(state.discovery.sessionId)
+      ? state.discovery.sessionId
+      : null;
+
+  if (!effectiveSessionId) {
+    renderOnboardingStep3();
+    const err = document.getElementById('ob3-error');
+    if (err) err.textContent = 'Discovery session expired. Please run discovery again or add manually and retry.';
+    return;
+  }
+
   const res = await api('POST', '/discovery/assess', {
-    session_id: state.discovery.sessionId ?? '00000000-0000-0000-0000-000000000000',
+    session_id: effectiveSessionId,
     selected_urls,
   });
 
@@ -1644,9 +1856,14 @@ window.obStep3Next = async function() {
     // Refresh competitors
     const compsRes = await api('GET', '/competitors');
     if (compsRes.ok) state.competitors = compsRes.data.competitors ?? [];
+    renderOnboardingStep4();
+    return;
   }
 
-  renderOnboardingStep4();
+  renderOnboardingStep3();
+  const err = document.getElementById('ob3-error');
+  if (err) err.textContent = 'Could not analyze landscape. Please retry or continue by adding competitors manually.';
+  logClient('warn', 'discovery', 'discovery_assess_failed', { status: res.status, data: res.data });
 };
 
 window.skipToWarRoom = async function() {
@@ -2420,7 +2637,21 @@ async function pollSelfBaseline(competitorId) {
 window.analyzeMyCompany = async function(opts = {}) {
   const focus = opts.focus !== false;
   const silent = !!opts.silent;
-  const res = await api('POST', '/company/analyze', {});
+  let res = await api('POST', '/company/analyze', {});
+  if (isNoOrgError(res)) {
+    const ensured = await ensureSetupContext({
+      company_name: state.company?.name ?? state.user?.name ?? 'My Company',
+      company_url: state.company?.url ?? 'https://example.com',
+      description: state.company?.description ?? state.discovery.description ?? 'Company profile in progress',
+      target_market: state.company?.target_market ?? 'General market',
+      key_strengths: state.company?.key_strengths?.length
+        ? state.company.key_strengths
+        : ['Product quality'],
+    });
+    if (ensured) {
+      res = await api('POST', '/company/analyze', {});
+    }
+  }
   if (!res.ok) {
     if (!silent) showToast('Failed to start company analysis. Please retry.', 'error');
     logClient('error', 'self-analysis', 'Failed to start company analysis', { response: res.data });
@@ -3367,8 +3598,6 @@ window.saveDigestPrefs = async function() {
   const msg = document.getElementById('s-digest-msg');
   if (!msg) return;
   if (res.ok) {
-    showToast('Failed to generate briefs. Please retry.', 'error');
-    logClient('error', 'briefs', 'Brief generation failed', { scanId, response: res.data });
     msg.style.color = 'var(--green)';
     msg.textContent = enabled ? `Digest ${frequency} enabled` : 'Digest disabled';
     setTimeout(() => { msg.textContent = ''; }, 3000);
@@ -3576,7 +3805,7 @@ syncDemoBannerOffset();
 
 // Track funnel events
 const _origRenderLogin = renderLogin;
-renderLogin = function() { track('Viewed Login'); _origRenderLogin(); };
+renderLogin = function(...args) { track('Viewed Login'); _origRenderLogin(...args); };
 
 const _origRenderSignup = renderSignup;
 renderSignup = function(step) { if (!step || step === 1) track('Viewed Signup'); _origRenderSignup(step); };

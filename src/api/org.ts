@@ -54,6 +54,57 @@ const SetupSchema = z.object({
   key_strengths: z.array(z.string()).min(1).max(10),
 });
 
+const EnsureSetupSchema = z.object({
+  company_name: z.string().min(1).max(100).optional(),
+  company_url: z.string().optional(),
+  description: z.string().min(1).max(1000).optional(),
+  target_market: z.string().min(1).max(200).optional(),
+  key_strengths: z.array(z.string()).max(10).optional(),
+});
+
+orgApi.post("/setup/ensure", async (c) => {
+  const session = await auth.api.getSession({ headers: c.req.raw.headers });
+  if (!session?.user) return c.json({ error: "Unauthorized" }, 401);
+
+  const body = await c.req.json().catch(() => ({}));
+  const parsed = EnsureSetupSchema.safeParse(body);
+  if (!parsed.success) return c.json({ error: parsed.error.flatten().fieldErrors }, 400);
+
+  const fallbackName =
+    parsed.data.company_name?.trim() ||
+    (session.user.name?.trim() ? `${session.user.name.trim()} Company` : "My Company");
+
+  const membership = await db.query.orgMembers.findFirst({
+    where: eq(orgMembers.userId, session.user.id),
+  });
+
+  let orgId = membership?.orgId ?? null;
+  if (!orgId) {
+    const org = await createOrganization(`${fallbackName} Org`, session.user.id);
+    orgId = org.id;
+  }
+
+  let company = await getUserCompany(orgId);
+  if (!company) {
+    const candidateUrl = normalizeUrl(parsed.data.company_url || "https://example.com");
+    const safeUrl = isValidUrl(candidateUrl) && checkSSRF(candidateUrl)
+      ? candidateUrl
+      : "https://example.com";
+
+    company = await createUserCompany(orgId, {
+      name: fallbackName,
+      url: safeUrl,
+      description: parsed.data.description?.trim() || "Company profile setup in progress.",
+      targetMarket: parsed.data.target_market?.trim() || "General market",
+      keyStrengths:
+        parsed.data.key_strengths?.filter((v) => v.trim().length > 0).slice(0, 10) ||
+        ["Product quality"],
+    });
+  }
+
+  return c.json({ ok: true, org_id: orgId, company });
+});
+
 orgApi.post("/setup", async (c) => {
   const session = await auth.api.getSession({ headers: c.req.raw.headers });
   if (!session?.user) return c.json({ error: "Unauthorized" }, 401);
