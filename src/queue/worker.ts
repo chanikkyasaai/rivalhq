@@ -50,6 +50,18 @@ export function startWorker() {
         throw new Error(`Scan or competitor not found: ${scanId}`);
       }
 
+      // Dedup: if another scan for this competitor is already running, discard this job
+      const latestScan = await getLatestScan(competitorId, orgId);
+      if (latestScan && latestScan.id !== scanId &&
+          (latestScan.status === "running" || latestScan.status === "queued")) {
+        logger.warn("Duplicate scan discarded — another scan already active", {
+          discardedScanId: scanId,
+          activeScanId: latestScan.id,
+          competitorId,
+        });
+        return; // drop silently
+      }
+
       const userCompany = await getUserCompany(orgId);
       if (!userCompany) {
         throw new Error(`No company profile for org: ${orgId}`);

@@ -59,6 +59,18 @@ npm run db:push
 npm run dev
 ```
 
+### Windows one-command local mode (Docker DB + Redis, app local)
+
+```bash
+npm run dev:local
+```
+
+This command automatically:
+- starts `postgres` and `redis` via Docker Compose
+- waits for Postgres readiness
+- runs `drizzle-kit push --force`
+- starts the app locally (`npm run dev`)
+
 Open `http://localhost:3000` → sign up → add your company → add competitors → scan.
 
 ---

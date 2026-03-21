@@ -163,6 +163,10 @@ export function getBrowserProfile(source: DataSource): "lite" | "stealth" {
  */
 export function getSourceUrl(baseUrl: string, source: DataSource, companyName: string): string {
   const encodedName = encodeURIComponent(companyName);
+  // Use domain for review-site searches — more reliable than company name (avoids suffix garbage)
+  let domain = baseUrl;
+  try { domain = new URL(baseUrl).hostname.replace(/^www\./, ""); } catch { /* keep baseUrl */ }
+  const encodedDomain = encodeURIComponent(domain);
 
   switch (source) {
     case "pricing":
@@ -175,10 +179,10 @@ export function getSourceUrl(baseUrl: string, source: DataSource, companyName: s
       return `${baseUrl}/changelog`;
 
     case "reviews_g2":
-      return `https://www.g2.com/search#q=${encodedName}`;
+      return `https://www.g2.com/search#q=${encodedDomain}`;
 
     case "reviews_trustpilot":
-      return `https://www.trustpilot.com/search?query=${encodedName}`;
+      return `https://www.trustpilot.com/search?query=${encodedDomain}`;
 
     case "twitter":
       return `https://twitter.com/search?q=${encodedName}&f=live`;

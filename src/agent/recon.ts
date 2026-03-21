@@ -14,6 +14,9 @@ import type { UrlMap, CompanyType } from "../types/index.js";
 import { runAgent } from "./tinyfish.js";
 import { logger } from "../utils/logger.js";
 
+// Recon only crawls the homepage — 45s is plenty, fail fast so scan continues
+const RECON_TIMEOUT_MS = 45_000;
+
 export interface ReconResult {
   url_map: UrlMap;
   company_type: CompanyType;
@@ -102,6 +105,7 @@ export async function reconCompetitor(
     url: baseUrl,
     goal: RECON_GOAL,
     browserProfile: "lite",
+    timeoutMs: RECON_TIMEOUT_MS,
   });
 
   if (!result.success || !result.data) {

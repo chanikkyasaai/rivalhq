@@ -13,6 +13,7 @@ import {
   getUserCompany,
   updateScanResult,
   appendScanLog,
+  getLatestScan,
 } from "../storage/index.js";
 import { addScanJob, checkRedisHealth } from "../queue/index.js";
 import { checkDbHealth } from "../storage/index.js";
@@ -58,6 +59,13 @@ api.post("/scans", requireAuth, async (c) => {
   const { competitor_id } = parsed.data;
 
   try {
+    // Dedup: if a scan is already queued or running, return it instead of creating another
+    const existing = await getLatestScan(competitor_id, orgId);
+    if (existing && (existing.status === "queued" || existing.status === "running")) {
+      logger.info("Scan already active — returning existing", { scanId: existing.id, competitorId: competitor_id });
+      return c.json({ scan_id: existing.id, competitor_id, status: existing.status }, 200);
+    }
+
     const scan = await createScan(competitor_id, orgId);
     await addScanJob(scan.id, competitor_id, orgId);
 

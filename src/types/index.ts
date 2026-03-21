@@ -71,6 +71,9 @@ export interface UserCompany {
   email_digest_enabled?: boolean;
   email_digest_frequency?: "daily" | "weekly";
   email_digest_last_sent_at?: string;
+  // Geography
+  geography?: string;
+  geography_location?: string;
 }
 
 // ── Company Classification ────────────────────────────────────
@@ -156,6 +159,7 @@ export interface RunAgentOptions {
   goal: string;
   browserProfile?: "lite" | "stealth";
   onEvent?: (event: TinyFishEvent) => void;
+  timeoutMs?: number;
 }
 
 export interface RunAgentResult {

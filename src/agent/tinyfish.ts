@@ -10,13 +10,13 @@ import { TINYFISH_API_URL, TINYFISH_HEADERS, TIMEOUTS } from "../config/index.js
 import { logger } from "../utils/logger.js";
 
 export async function runAgent(options: RunAgentOptions): Promise<RunAgentResult> {
-  const { url, goal, browserProfile = "lite", onEvent } = options;
+  const { url, goal, browserProfile = "lite", onEvent, timeoutMs = TIMEOUTS.AGENT_MS } = options;
   const events: TinyFishEvent[] = [];
 
   const controller = new AbortController();
   const timeout = setTimeout(() => {
     controller.abort();
-  }, TIMEOUTS.AGENT_MS);
+  }, timeoutMs);
 
   try {
     const response = await fetch(TINYFISH_API_URL, {
@@ -129,7 +129,7 @@ export async function runAgent(options: RunAgentOptions): Promise<RunAgentResult
         success: false,
         data: null,
         events,
-        error: `TinyFish agent timed out after ${TIMEOUTS.AGENT_MS / 1000}s`,
+        error: `TinyFish agent timed out after ${timeoutMs / 1000}s`,
       };
     }
 

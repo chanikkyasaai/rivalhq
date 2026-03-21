@@ -6,6 +6,9 @@
   "main": "dist/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
+    "dev:local": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/start-local.ps1",
+    "dev:local:skip-db-push": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/start-local.ps1 -SkipDbPush",
+    "dev:local:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/stop-local.ps1",
     "build": "tsc",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",

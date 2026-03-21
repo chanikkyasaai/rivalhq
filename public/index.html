@@ -427,6 +427,19 @@ textarea { resize: vertical; min-height: 80px; }
 .sim-adjacent { background: rgba(255,149,0,0.2); color: var(--amber); }
 .sim-indirect { background: rgba(90,90,106,0.2); color: var(--muted); }
 .candidate-reason { font-family: var(--mono); font-size: 9px; color: var(--muted); margin-top: 6px; line-height: 1.4; }
+/* Suggestion mini cards (onboarding step 3) */
+.suggestion-card { display: flex; align-items: center; gap: 12px; border: 1px solid var(--border); padding: 12px 14px; background: var(--surface); transition: border-color 0.15s; }
+.suggestion-card.added { border-color: var(--acid); background: var(--acid-dim); }
+.scard-info { flex: 1; min-width: 0; }
+.scard-name { font-size: 13px; font-weight: 700; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scard-domain { font-family: var(--mono); font-size: 9px; color: var(--muted); margin-bottom: 4px; }
+.scard-desc { font-size: 11px; color: rgba(240,238,233,0.6); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.scard-btn { flex-shrink: 0; border: 1px solid var(--border); background: transparent; padding: 6px 14px; font-size: 11px; font-weight: 700; cursor: pointer; font-family: var(--mono); letter-spacing: 0.05em; transition: all 0.15s; white-space: nowrap; }
+.scard-btn:hover { border-color: var(--acid); }
+.scard-btn.added { border-color: var(--acid); }
+.selected-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--acid); background: var(--acid-dim); padding: 5px 10px; font-size: 11px; font-weight: 600; }
+.chip-remove { cursor: pointer; color: var(--muted); font-size: 14px; line-height: 1; transition: color 0.1s; }
+.chip-remove:hover { color: var(--red); }
 .manual-add-row { display: flex; gap: 8px; margin-bottom: 16px; }
 .manual-add-row input { flex: 1; }
 .candidate-count { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 20px; }
@@ -897,7 +910,8 @@ let state = {
     candidates: [],
     selected: new Set(),
     assessment: null,
-    geography: 'national',
+    geography: 'global',
+    location: '',
     description: '',
     contextText: null,
   },
@@ -1008,11 +1022,17 @@ async function ensureSelfBaselineAuto() {
 
   const own = state.competitors.find(c => isMyCompanyCompetitor(c));
   const ownScan = own ? state.scans[own.id] : null;
+
+  // Already running or queued in DB — just watch it, don't fire another
   if (ownScan && (ownScan.status === 'running' || ownScan.status === 'queued')) {
     state.selfBaseline.inFlight = true;
     pollSelfBaseline(own.id);
     return;
   }
+
+  // Scan completed recently but no self_analysis yet — synthesis may have failed, allow retry
+  // But if it completed (even without self_analysis), don't auto-fire again
+  if (ownScan && ownScan.status === 'complete') return;
 
   await analyzeMyCompany({ focus: false, silent: true, reason: 'auto-baseline' });
 }
@@ -1433,13 +1453,18 @@ function renderOnboardingStep1() {
       <div class="ob-sub">The more you share, the smarter your war room</div>
 
       <div class="form-group">
+        <label>Company name</label>
+        <input id="ob-name" type="text" placeholder="e.g. Acme Inc" value="${esc(state.company?.name && state.company.name !== state.user?.name ? state.company.name : '')}" />
+      </div>
+
+      <div class="form-group">
         <label>What does your company do?</label>
-        <textarea id="ob-desc" style="min-height:120px" placeholder="We make inventory management software for restaurants in South India. We help them track stock, reduce waste, and manage suppliers...">${esc(state.discovery.description ?? '')}</textarea>
+        <textarea id="ob-desc" style="min-height:100px" placeholder="Describe what your company does, who you serve, and what problem you solve..."></textarea>
       </div>
 
       <div class="form-group">
         <label>Your website (optional)</label>
-        <input id="ob-url" type="text" placeholder="https://yourcompany.com" value="${esc(state.company?.url ?? '')}" />
+        <input id="ob-url" type="text" placeholder="https://yourcompany.com" value="${esc((state.company?.url ?? '').replace(/^https?:\/\/example\.com\/?$/, ''))}" />
       </div>
 
       <div class="form-group">
@@ -1458,6 +1483,16 @@ function renderOnboardingStep1() {
                 <div class="geo-card-sub">${g.sub}</div>
               </div>
             </div>`).join('')}
+        </div>
+        <div id="geo-location-wrap" style="margin-top:12px;display:${['local','national','regional'].includes(state.discovery.geography) ? 'block' : 'none'}">
+          <input id="geo-location" type="text"
+            placeholder="${state.discovery.geography === 'local' ? 'e.g. Chennai, India' : state.discovery.geography === 'national' ? 'e.g. India' : 'e.g. Southeast Asia'}"
+            value="${esc(state.discovery.location ?? '')}"
+            oninput="state.discovery.location = this.value"
+            style="width:100%;box-sizing:border-box" />
+          <div style="margin-top:4px;font-family:var(--mono);font-size:9px;color:var(--muted)">
+            ${state.discovery.geography === 'local' ? 'Your city or region — used to find local competitors' : state.discovery.geography === 'national' ? 'Your country — used to find national competitors' : 'Your region — used to scope the competitor search'}
+          </div>
         </div>
       </div>
 
@@ -1488,6 +1523,13 @@ window.selectGeo = function(id) {
   document.querySelectorAll('.geo-card').forEach(c => {
     if (c.getAttribute('onclick') === `selectGeo('${id}')`) c.classList.add('selected');
   });
+  const wrap = document.getElementById('geo-location-wrap');
+  const input = document.getElementById('geo-location');
+  if (wrap) wrap.style.display = ['local','national','regional'].includes(id) ? 'block' : 'none';
+  if (input) {
+    const ph = id === 'local' ? 'e.g. Chennai, India' : id === 'national' ? 'e.g. India' : 'e.g. Southeast Asia';
+    input.placeholder = ph;
+  }
 };
 
 window.handleFileUpload = function(input) {
@@ -1505,18 +1547,35 @@ window.handleFileUpload = function(input) {
 };
 
 window.obStep1Next = async function() {
+  const companyName = document.getElementById('ob-name')?.value?.trim() ?? '';
+  if (!companyName) {
+    document.getElementById('ob1-error').textContent = 'Please enter your company name';
+    return;
+  }
   const desc = document.getElementById('ob-desc').value.trim();
   if (desc.length < 10) {
     document.getElementById('ob1-error').textContent = 'Please describe your company (at least 10 characters)';
     return;
   }
   state.discovery.description = desc;
+  // Validate location for non-global scopes
+  const geo = state.discovery.geography;
+  const loc = (document.getElementById('geo-location')?.value ?? state.discovery.location ?? '').trim();
+  if (['local','national','regional'].includes(geo) && !loc) {
+    document.getElementById('ob1-error').textContent =
+      geo === 'local' ? 'Please enter your city or region' :
+      geo === 'national' ? 'Please enter your country' :
+      'Please enter your region';
+    return;
+  }
+  state.discovery.location = loc;
+
   const url = document.getElementById('ob-url')?.value?.trim();
   if (url) state.company = { ...state.company, url };
 
   const ensured = await ensureSetupContext({
-    company_name: state.company?.name ?? state.user?.name ?? 'My Company',
-    company_url: url || state.company?.url || 'https://example.com',
+    company_name: companyName,
+    company_url: url || state.company?.url || '',
     description: desc,
     target_market: state.company?.target_market || 'General market',
     key_strengths: state.company?.key_strengths?.length
@@ -1528,7 +1587,13 @@ window.obStep1Next = async function() {
     return;
   }
 
-  const updatePayload = { description: desc, ...(url ? { url } : {}) };
+  const updatePayload = {
+    name: companyName,
+    description: desc,
+    geography: geo,
+    geography_location: loc || undefined,
+    ...(url ? { url } : {}),
+  };
   const saveRes = await api('PUT', '/company', updatePayload);
   if (!saveRes.ok) {
     document.getElementById('ob1-error').textContent = 'Could not save your company details. Please retry.';
@@ -1536,6 +1601,7 @@ window.obStep1Next = async function() {
     return;
   }
   state.company = saveRes.data.company ?? ensured.company;
+  if (state.company) state.company.name = companyName;
 
   renderOnboardingFork();
 };
@@ -1556,10 +1622,11 @@ function renderOnboardingFork() {
           <div class="fork-card-title">I know my competitors</div>
           <div class="fork-card-desc">I already know who I compete with — I'll add their URLs directly and skip the search.</div>
         </div>
-        <div class="fork-card" id="fork-b" onclick="selectFork('b')">
+        <div class="fork-card" id="fork-b" style="opacity:0.4;cursor:not-allowed;position:relative" title="Coming soon">
+          <div style="position:absolute;top:10px;right:10px;font-family:var(--mono);font-size:8px;font-weight:700;background:var(--surface);border:1px solid var(--border);padding:2px 7px;letter-spacing:0.1em;color:var(--muted)">SOON</div>
           <div class="fork-card-icon"><i data-lucide="search" style="width:24px;height:24px"></i></div>
           <div class="fork-card-title">Help me find them</div>
-          <div class="fork-card-desc">I'm not sure who I compete with — deploy AI agents to search Google and find them for me.</div>
+          <div class="fork-card-desc">AI-powered competitor discovery — coming soon.</div>
         </div>
       </div>
       <div id="fork-error" class="error-msg"></div>
@@ -1688,16 +1755,22 @@ async function runDiscovery() {
       throw new Error('setup_not_ready');
     }
 
+    // Animate step 3 after a short delay to show progress during the API call
+    const step3Timer = setTimeout(() => setDiscoveryStep(3), 8000);
+    const step4Timer = setTimeout(() => setDiscoveryStep(4), 18000);
+
     const res = await api('POST', '/discovery/start', {
       company_description: state.discovery.description,
       geography: state.discovery.geography,
       context_text: state.discovery.contextText ?? undefined,
     });
 
+    clearTimeout(step3Timer);
+    clearTimeout(step4Timer);
     setDiscoveryStep(3);
-    await new Promise(r => setTimeout(r, 600));
-    setDiscoveryStep(4);
     await new Promise(r => setTimeout(r, 400));
+    setDiscoveryStep(4);
+    await new Promise(r => setTimeout(r, 300));
 
     clearInterval(msgInterval);
     clearTimeout(timeoutTimer);
@@ -1705,10 +1778,15 @@ async function runDiscovery() {
     if (res.ok) {
       state.discovery.sessionId = res.data.session_id ?? null;
       state.discovery.candidates = res.data.candidates ?? [];
+      if (res.data.error_message) {
+        showToast(res.data.error_message, 'warn');
+        logClient('warn', 'discovery', 'discovery_partial', { error_message: res.data.error_message });
+      }
     } else {
       state.discovery.sessionId = null;
       state.discovery.candidates = [];
-      showToast('Discovery could not complete. Add competitors manually.', 'warn');
+      const errMsg = res.data?.error_message || res.data?.error || 'Discovery failed. Add competitors manually.';
+      showToast(errMsg, 'error');
       logClient('warn', 'discovery', 'discovery_start_failed', { status: res.status, data: res.data });
     }
   } catch(e) {
@@ -1734,27 +1812,33 @@ function renderOnboardingStep3() {
 
   document.body.innerHTML = `
   <div class="onboarding-page">
-    <div class="onboarding-box">
+    <div class="onboarding-box" style="max-width:560px">
       <div class="onboarding-logo">RivalHQ</div>
       ${obProgress(3)}
-      <div class="ob-heading">
-        ${candidates.length > 0 ? `We found ${candidates.length} companies in your space` : 'Add your competitors'}
-      </div>
-      <div class="ob-sub">Select the ones you actually compete with</div>
-
-      <div class="candidate-grid" id="candidate-grid">
-        ${candidates.map(c => candidateCardHtml(c)).join('')}
+      <div class="ob-heading">Add your competitors</div>
+      <div class="ob-sub">
+        ${candidates.length > 0
+          ? `We found <strong style="color:var(--acid)">${candidates.length}</strong> companies — click <strong style="color:var(--acid)">+ Add</strong> on any you compete with`
+          : 'No suggestions found. Enter competitor URLs below to start tracking.'}
       </div>
 
-      <div style="margin-bottom:8px;font-family:var(--mono);font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted)">
-        ${candidates.length > 0 ? "Don't see a competitor? Add manually:" : "Add competitors by URL:"}
-      </div>
-      <div class="manual-add-row">
+      ${candidates.length > 0 ? `
+      <div style="margin-bottom:10px;font-family:var(--mono);font-size:9px;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted)">Found by web search</div>
+      <div id="suggestion-cards" style="display:flex;flex-direction:column;gap:8px;margin-bottom:24px">
+        ${candidates.map(c => suggestionCardHtml(c)).join('')}
+      </div>` : ''}
+
+      <div style="margin-bottom:6px;font-family:var(--mono);font-size:9px;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted)">Add by URL</div>
+      <div class="manual-add-row" style="margin-bottom:20px">
         <input id="manual-url" type="text" placeholder="https://competitor.com" />
         <button class="btn btn-ghost" onclick="addManualCandidate()">+ Add</button>
       </div>
 
-      <div class="candidate-count">Selected: <span id="selected-count">0</span> competitor${state.discovery.selected.size !== 1 ? 's' : ''}</div>
+      <div id="selected-chips-wrap" style="display:none;margin-bottom:20px">
+        <div style="margin-bottom:8px;font-family:var(--mono);font-size:9px;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted)">Selected (${[...state.discovery.selected].length})</div>
+        <div id="selected-chips" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+      </div>
+
       <div id="ob3-error" class="error-msg"></div>
 
       <button class="btn btn-primary" style="width:100%;padding:14px" id="ob3-next"
@@ -1765,68 +1849,94 @@ function renderOnboardingStep3() {
     </div>
   </div>`;
 
-  updateSelectedCount();
+  renderSelectedChips();
 }
 
-function candidateCardHtml(c) {
-  const simClass = `sim-${c.similarity}`;
-  const simLabel = c.similarity.toUpperCase();
-  const isSelected = state.discovery.selected.has(c.url);
-  return `
-    <div class="candidate-card ${isSelected ? 'selected' : ''}" onclick="toggleCandidate('${esc(c.url)}')">
-      <div class="candidate-check">${isSelected ? '✓' : ''}</div>
-      <div class="candidate-name">${esc(c.company_name)}</div>
-      <div class="candidate-url">${esc(c.url)}</div>
-      <div class="candidate-desc">${esc(c.description)}</div>
-      <span class="similarity-badge ${simClass}">${simLabel}</span>
-      ${c.reason ? `<div class="candidate-reason">${esc(c.reason)}</div>` : ''}
+function suggestionCardHtml(c) {
+  const added = state.discovery.selected.has(c.url);
+  const domain = extractDisplayDomain(c.url);
+  return `<div class="suggestion-card ${added ? 'added' : ''}" id="scard-${btoa(c.url).replace(/[^a-z0-9]/gi,'').slice(0,12)}">
+    <div class="scard-info">
+      <div class="scard-name">${esc(c.company_name)}</div>
+      <div class="scard-domain">${esc(domain)}</div>
+      ${c.description ? `<div class="scard-desc">${esc(c.description)}</div>` : ''}
+    </div>
+    <button class="scard-btn ${added ? 'added' : ''}" onclick="${added ? `removeSuggestion('${esc(c.url)}')` : `addSuggestion('${esc(c.url)}','${esc(c.company_name)}')`}">
+      ${added ? '<span style="color:var(--green)">✓ Added</span>' : '<span style="color:var(--acid)">+ Add</span>'}
+    </button>
+  </div>`;
+}
+
+function extractDisplayDomain(url) {
+  try { return new URL(url.startsWith('http') ? url : 'https://'+url).hostname.replace(/^www\./,''); } catch { return url; }
+}
+
+function renderSelectedChips() {
+  const chips = document.getElementById('selected-chips');
+  const wrap = document.getElementById('selected-chips-wrap');
+  if (!chips || !wrap) return;
+  const selected = [...state.discovery.selected];
+  wrap.style.display = selected.length > 0 ? 'block' : 'none';
+  // Update the label count
+  const label = wrap.querySelector('div:first-child');
+  if (label) label.textContent = `Selected (${selected.length})`;
+  chips.innerHTML = selected.map(url => {
+    const c = (state.discovery.candidates ?? []).find(x => x.url === url);
+    const name = c?.company_name ?? extractDisplayDomain(url);
+    return `<div class="selected-chip">
+      <span>${esc(name)}</span>
+      <span class="chip-remove" onclick="removeSelected('${esc(url)}')" title="Remove">×</span>
     </div>`;
+  }).join('');
+  const btn = document.getElementById('ob3-next');
+  if (btn) btn.disabled = selected.length === 0;
 }
 
-window.toggleCandidate = function(url) {
-  if (state.discovery.selected.has(url)) {
-    state.discovery.selected.delete(url);
-  } else {
-    state.discovery.selected.add(url);
-  }
-  // Re-render grid to reflect selection
-  const grid = document.getElementById('candidate-grid');
-  const all = state.discovery.candidates ?? [];
-  if (grid) grid.innerHTML = all.map(c => candidateCardHtml(c)).join('');
-  updateSelectedCount();
+function refreshSuggestionCards() {
+  const cards = document.getElementById('suggestion-cards');
+  if (cards) cards.innerHTML = (state.discovery.candidates ?? []).map(c => suggestionCardHtml(c)).join('');
+}
+
+window.addSuggestion = function(url, name) {
+  if (state.discovery.selected.has(url)) return;
+  state.discovery.selected.add(url);
+  refreshSuggestionCards();
+  renderSelectedChips();
 };
 
-function updateSelectedCount() {
-  const count = state.discovery.selected.size;
-  const el = document.getElementById('selected-count');
-  if (el) el.textContent = count;
-  const btn = document.getElementById('ob3-next');
-  if (btn) btn.disabled = count === 0;
-}
+window.removeSuggestion = function(url) {
+  state.discovery.selected.delete(url);
+  refreshSuggestionCards();
+  renderSelectedChips();
+};
+
+window.removeSelected = function(url) {
+  state.discovery.selected.delete(url);
+  refreshSuggestionCards();
+  renderSelectedChips();
+};
 
 window.addManualCandidate = function() {
   const input = document.getElementById('manual-url');
-  const url = input?.value?.trim();
-  if (!url) return;
-
-  const domain = url.replace(/^https?:\/\//, '').replace(/\/.*/, '').replace(/^www\./, '');
+  const raw = input?.value?.trim();
+  if (!raw) return;
+  const url = raw.startsWith('http') ? raw : 'https://' + raw;
+  const domain = extractDisplayDomain(url);
   const name = domain.split('.')[0]?.replace(/-/g, ' ') ?? domain;
   const candidate = {
     company_name: name.charAt(0).toUpperCase() + name.slice(1),
-    url: url.startsWith('http') ? url : 'https://' + url,
-    description: 'Manually added',
+    url,
+    description: '',
     similarity: 'direct',
-    reason: 'Added by you',
+    reason: '',
   };
-
   if (!state.discovery.candidates) state.discovery.candidates = [];
-  state.discovery.candidates.push(candidate);
-  state.discovery.selected.add(candidate.url);
-
-  const grid = document.getElementById('candidate-grid');
-  if (grid) grid.innerHTML = state.discovery.candidates.map(c => candidateCardHtml(c)).join('');
+  const exists = state.discovery.candidates.find(c => c.url === url);
+  if (!exists) state.discovery.candidates.push(candidate);
+  state.discovery.selected.add(url);
+  refreshSuggestionCards();
   if (input) input.value = '';
-  updateSelectedCount();
+  renderSelectedChips();
 };
 
 window.obStep3Next = async function() {
@@ -1839,13 +1949,27 @@ window.obStep3Next = async function() {
       ? state.discovery.sessionId
       : null;
 
+  // Path A: no discovery session — create competitors directly, skip assessment
   if (!effectiveSessionId) {
-    renderOnboardingStep3();
-    const err = document.getElementById('ob3-error');
-    if (err) err.textContent = 'Discovery session expired. Please run discovery again or add manually and retry.';
+    for (const url of selected_urls) {
+      const raw = url.startsWith('http') ? url : 'https://' + url;
+      const domain = extractDisplayDomain(raw);
+      const name = (state.discovery.candidates ?? []).find(c => c.url === url)?.company_name
+        ?? (domain.split('.')[0] ?? domain).replace(/-/g,' ').replace(/\b\w/g, l => l.toUpperCase());
+      await api('POST', '/competitors', {
+        company_name: name,
+        base_url: raw,
+        sources: ['pricing','jobs','changelog'],
+      });
+    }
+    const compsRes = await api('GET', '/competitors');
+    if (compsRes.ok) state.competitors = compsRes.data.competitors ?? [];
+    await loadWarRoom();
+    renderWarRoom();
     return;
   }
 
+  // Path B: has session — use assess endpoint (includes landscape analysis)
   const res = await api('POST', '/discovery/assess', {
     session_id: effectiveSessionId,
     selected_urls,
@@ -1853,7 +1977,6 @@ window.obStep3Next = async function() {
 
   if (res.ok) {
     state.discovery.assessment = res.data.assessment;
-    // Refresh competitors
     const compsRes = await api('GET', '/competitors');
     if (compsRes.ok) state.competitors = compsRes.data.competitors ?? [];
     renderOnboardingStep4();
@@ -1862,7 +1985,7 @@ window.obStep3Next = async function() {
 
   renderOnboardingStep3();
   const err = document.getElementById('ob3-error');
-  if (err) err.textContent = 'Could not analyze landscape. Please retry or continue by adding competitors manually.';
+  if (err) err.textContent = 'Could not save competitors. Please retry.';
   logClient('warn', 'discovery', 'discovery_assess_failed', { status: res.status, data: res.data });
 };
 
@@ -2046,6 +2169,49 @@ async function loadWarRoom() {
       state.scans[c.id] = r.data.scan;
     }
   }
+
+}
+
+let _scanPollTimer = null;
+function startScanStatusPoll() {
+  if (_scanPollTimer) return; // only one poll loop at a time
+  _scanPollTimer = setInterval(async () => {
+    const running = Object.entries(state.scans)
+      .filter(([, s]) => s.status === 'running' || s.status === 'queued');
+    if (running.length === 0) {
+      clearInterval(_scanPollTimer);
+      _scanPollTimer = null;
+      return;
+    }
+    // Refresh each running scan's status from server
+    await Promise.all(running.map(async ([compId]) => {
+      const r = await api('GET', `/competitors/${compId}/latest`);
+      if (!r.ok || !r.data.scan) return;
+      const prev = state.scans[compId];
+      const scan = r.data.scan;
+      state.scans[compId] = scan;
+
+      // Scan just completed — refresh content tabs if viewing it
+      if (prev?.status !== 'complete' && scan.status === 'complete'
+          && state.activeCompetitorId === compId && scan.result) {
+        const result = scan.result;
+        const intel = document.getElementById('tab-intelligence');
+        const bc = document.getElementById('tab-battlecard');
+        const raw = document.getElementById('tab-raw');
+        if (intel) intel.innerHTML = renderSignals(result, scan.id);
+        if (bc) bc.innerHTML = renderBattleCard(result);
+        if (raw) raw.innerHTML = renderRawData(result);
+        if (window.lucide) lucide.createIcons();
+      }
+
+      // No SSE connected but scan is still running — reconnect
+      if (!state.eventSource && (scan.status === 'running' || scan.status === 'queued')
+          && scan.id && state.activeCompetitorId === compId) {
+        connectSSE(scan.id, compId);
+      }
+    }));
+    renderSidebar();
+  }, 12_000); // every 12 seconds
 }
 
 // ── War Room Render ────────────────────────────────────────────
@@ -2078,6 +2244,17 @@ function renderWarRoom() {
   renderSidebar();
   renderMainOverview();
   if (window.lucide) lucide.createIcons();
+
+  // DOM is ready — auto-navigate to any running scan so SSE reconnects
+  const runningScans = Object.entries(state.scans)
+    .filter(([, s]) => s.status === 'running' || s.status === 'queued');
+  if (runningScans.length > 0 && !state.eventSource) {
+    const [compId] = runningScans.find(([id]) => id === state.activeCompetitorId)
+      ?? runningScans[0];
+    // selectCompetitor builds the log panel and calls connectSSE internally
+    selectCompetitor(compId);
+  }
+  startScanStatusPoll();
 }
 
 function buildLayout() {
@@ -2722,12 +2899,26 @@ function connectSSE(scanId, competitorId) {
     const scan = state.scans[competitorId];
     if (scan) scan.status = status;
     renderSidebar();
+    // Only re-render detail for terminal statuses to avoid re-triggering connectSSE
+    if (state.activeCompetitorId === competitorId && (status === 'complete' || status === 'error' || status === 'failed')) {
+      renderCompetitorDetail();
+    }
   });
 
   es.addEventListener('result', e => {
     const result = JSON.parse(e.data).payload;
     const scan = state.scans[competitorId];
     if (scan) { scan.result = result; scan.status = 'complete'; }
+    // Surface synthesis failures as toasts with the actual error
+    if (result?.synthesis_failed) {
+      const reason = result.synthesis_error ?? 'AI synthesis failed';
+      let msg = 'AI review failed — raw data was still collected.';
+      if (reason.includes('credit') || reason.includes('402')) msg = 'OpenRouter credits exhausted. Raw data collected. Add credits and retry AI review.';
+      else if (reason.includes('401') || reason.includes('invalid')) msg = 'OpenRouter API key invalid. Check OPENROUTER_API_KEY in .env.';
+      else if (reason.includes('429') || reason.includes('rate')) msg = 'OpenRouter rate limit hit. Raw data collected — retry AI review in a moment.';
+      showToast(msg, 'warn');
+      logClient('warn', 'scan', 'synthesis_failed_toast', { reason, competitorId });
+    }
     // If this was a self-scan, persist self_analysis into company profile state
     if (result.self_analysis && state.company) {
       state.company.self_analysis = result.self_analysis;
@@ -2744,6 +2935,7 @@ function connectSSE(scanId, competitorId) {
     // Invalidate knowledge cache for this competitor — new scan means new entries soon
     delete state.knowledge[competitorId];
     renderSidebar();
+    if (state.activeCompetitorId === competitorId) renderCompetitorDetail();
   });
 
   es.addEventListener('error', e => {
@@ -2751,12 +2943,17 @@ function connectSSE(scanId, competitorId) {
     const scan = state.scans[competitorId];
     if (scan) { scan.status = 'error'; scan.error = msg; }
     appendLogEntry({ type: 'error', source: 'system', message: String(msg), timestamp: new Date().toISOString(), elapsed_ms: 0 });
+    showToast(`Scan failed: ${String(msg)}`, 'error');
+    logClient('error', 'scan', 'scan_error_event', { msg, competitorId });
+    renderSidebar();
+    if (state.activeCompetitorId === competitorId) renderCompetitorDetail();
   });
 
   es.addEventListener('done', () => {
     es.close();
     state.eventSource = null;
     renderSidebar();
+    if (state.activeCompetitorId === competitorId) renderCompetitorDetail();
   });
 
   es.onerror = () => { es.close(); state.eventSource = null; };

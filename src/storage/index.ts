@@ -270,6 +270,8 @@ export async function updateUserCompany(
     keyStrengths: string[];
     emailDigestEnabled: boolean;
     emailDigestFrequency: string;
+    geography: string;
+    geographyLocation: string;
   }>
 ): Promise<UserCompany | null> {
   const [row] = await db
@@ -482,6 +484,8 @@ function rowToUserCompany(row: UserCompanyRow): UserCompany {
   if (row.emailDigestLastSentAt != null) {
     base.email_digest_last_sent_at = row.emailDigestLastSentAt.toISOString();
   }
+  if (row.geography != null) base.geography = row.geography;
+  if (row.geographyLocation != null) base.geography_location = row.geographyLocation;
   return base;
 }
 

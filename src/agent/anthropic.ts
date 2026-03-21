@@ -1,6 +1,9 @@
 import { config } from "../config/index.js";
+import { logger } from "../utils/logger.js";
 
-export const CLAUDE_BALANCED_MODEL = "claude-3-5-sonnet-latest";
+// Groq free tier — llama-3.3-70b-versatile
+// 14,400 req/day free, OpenAI-compatible API
+export const CLAUDE_BALANCED_MODEL = "llama-3.3-70b-versatile";
 
 interface ClaudeCompletionInput {
   system: string;
@@ -10,35 +13,41 @@ interface ClaudeCompletionInput {
   temperature?: number;
 }
 
-interface AnthropicResponse {
-  content?: Array<{ type?: string; text?: string }>;
-  error?: { message?: string };
+interface GroqResponse {
+  choices?: Array<{ message?: { content?: string } }>;
+  error?: { message?: string; code?: string | number };
 }
 
 export async function callClaudeCompletion(input: ClaudeCompletionInput): Promise<string | null> {
-  const response = await fetch("https://api.anthropic.com/v1/messages", {
+  const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "x-api-key": config.ANTHROPIC_API_KEY,
-      "anthropic-version": "2023-06-01",
+      "Authorization": `Bearer ${config.GROQ_API_KEY}`,
     },
     body: JSON.stringify({
       model: input.model ?? CLAUDE_BALANCED_MODEL,
       max_tokens: input.maxTokens,
       temperature: input.temperature ?? 0.2,
-      system: input.system,
-      messages: [{ role: "user", content: input.user }],
+      messages: [
+        { role: "system", content: input.system },
+        { role: "user", content: input.user },
+      ],
     }),
   });
 
-  const json = (await response.json().catch(() => ({}))) as AnthropicResponse;
+  const json = (await response.json().catch(() => ({}))) as GroqResponse;
 
   if (!response.ok) {
-    const msg = json?.error?.message ?? "Unknown Anthropic API error";
-    throw new Error(`Anthropic ${response.status}: ${msg}`);
+    const msg = json?.error?.message ?? `HTTP ${response.status}`;
+    logger.error("Groq API error", { status: response.status, message: msg, model: input.model ?? CLAUDE_BALANCED_MODEL });
+    throw new Error(`Groq ${response.status}: ${msg}`);
   }
 
-  const text = json.content?.find((block) => block.type === "text")?.text;
-  return text ?? null;
+  const text = json.choices?.[0]?.message?.content;
+  if (!text) {
+    logger.warn("Groq returned empty content", { model: input.model ?? CLAUDE_BALANCED_MODEL });
+    return null;
+  }
+  return text;
 }

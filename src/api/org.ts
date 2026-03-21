@@ -30,9 +30,7 @@ import { eq } from "drizzle-orm";
 import { logger } from "../utils/logger.js";
 import type { DataSource, MarketPosition, CompetitorCandidate } from "../types/index.js";
 import {
-  generateSearchQueries,
-  searchForCompetitors,
-  classifyCandidates,
+  discoverCompetitors,
   assessLandscape,
 } from "../agent/discovery.js";
 import { refreshMarketSynthesis } from "../queue/worker.js";
@@ -86,10 +84,11 @@ orgApi.post("/setup/ensure", async (c) => {
 
   let company = await getUserCompany(orgId);
   if (!company) {
-    const candidateUrl = normalizeUrl(parsed.data.company_url || "https://example.com");
-    const safeUrl = isValidUrl(candidateUrl) && checkSSRF(candidateUrl)
+    const rawUrl = parsed.data.company_url?.trim() ?? "";
+    const candidateUrl = rawUrl ? normalizeUrl(rawUrl) : "";
+    const safeUrl = candidateUrl && isValidUrl(candidateUrl) && checkSSRF(candidateUrl)
       ? candidateUrl
-      : "https://example.com";
+      : "";
 
     company = await createUserCompany(orgId, {
       name: fallbackName,
@@ -165,6 +164,8 @@ const UpdateCompanySchema = z.object({
   key_strengths: z.array(z.string()).max(10).optional(),
   email_digest_enabled: z.boolean().optional(),
   email_digest_frequency: z.enum(["daily", "weekly"]).optional(),
+  geography: z.enum(["local", "national", "regional", "global"]).optional(),
+  geography_location: z.string().max(100).optional(),
 });
 
 orgApi.put("/company", requireAuth, async (c) => {
@@ -189,6 +190,8 @@ orgApi.put("/company", requireAuth, async (c) => {
   if (parsed.data.email_digest_frequency !== undefined) {
     updates["emailDigestFrequency"] = parsed.data.email_digest_frequency;
   }
+  if (parsed.data.geography !== undefined) updates["geography"] = parsed.data.geography;
+  if (parsed.data.geography_location !== undefined) updates["geographyLocation"] = parsed.data.geography_location;
 
   const company = await updateUserCompany(orgId, updates as Parameters<typeof updateUserCompany>[1]);
   return c.json({ company });
@@ -261,7 +264,7 @@ orgApi.post("/company/analyze", requireAuth, async (c) => {
     existingSelf ??
     (await createCompetitor(
       orgId,
-      `${company.name} (Your Company)`,
+      company.name,
       normalizedCompanyUrl,
       ["pricing", "jobs", "changelog", "reviews_g2", "reviews_trustpilot"]
     ));
@@ -502,26 +505,8 @@ orgApi.post("/discovery/start", requireAuth, async (c) => {
 
   try {
     const result = await withTimeout(
-      async () => {
-        // Step 1: Generate queries
-        const queries = await generateSearchQueries(
-          company_description,
-          geography,
-          context_text
-        );
-        logger.info("Discovery queries generated", { sessionId: session.id, queries });
-
-        // Step 2: Search
-        const rawCandidates = await searchForCompetitors(queries, userDomain);
-        logger.info("Discovery raw candidates", { sessionId: session.id, count: rawCandidates.length });
-
-        // Step 3: Classify
-        const candidates = await classifyCandidates(rawCandidates, company_description, geography);
-        logger.info("Discovery classified", { sessionId: session.id, count: candidates.length });
-
-        return candidates;
-      },
-      60_000,
+      () => discoverCompetitors(company_description, geography, userDomain),
+      120_000,
       "Discovery timed out"
     );
 
@@ -533,13 +518,25 @@ orgApi.post("/discovery/start", requireAuth, async (c) => {
 
     return c.json({ session_id: session.id, candidates: result });
   } catch (err) {
-    logger.warn("Discovery timed out or failed, returning partial", { error: String(err) });
+    const errMsg = String(err);
+    logger.error("Discovery failed", { sessionId: session.id, error: errMsg });
 
-    // Return session_id even on timeout so frontend can proceed
+    // Extract a user-readable reason from the error
+    let userError = "Discovery failed. Add competitors manually below.";
+    if (errMsg.includes("credit balance") || errMsg.includes("402")) {
+      userError = "AI API credits exhausted. Add credits at OpenRouter, then retry.";
+    } else if (errMsg.includes("401") || errMsg.includes("invalid api key") || errMsg.includes("authentication")) {
+      userError = "AI API key is invalid. Check OPENROUTER_API_KEY in your .env file.";
+    } else if (errMsg.includes("timed out") || errMsg.includes("timeout")) {
+      userError = "Discovery timed out. Add competitors manually or retry.";
+    } else if (errMsg.includes("429") || errMsg.includes("rate limit")) {
+      userError = "AI API rate limit hit. Wait a moment then retry.";
+    }
+
     return c.json({
       session_id: session.id,
       candidates: [],
-      warning: "Discovery took too long. You can add competitors manually.",
+      error_message: userError,
     });
   }
 });

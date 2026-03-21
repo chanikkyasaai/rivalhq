@@ -122,6 +122,9 @@ export const userCompanies = pgTable("user_companies", {
   emailDigestEnabled: boolean("email_digest_enabled").default(false),
   emailDigestFrequency: text("email_digest_frequency").default("weekly"),
   emailDigestLastSentAt: timestamp("email_digest_last_sent_at"),
+  // Geography — scope + specific location (e.g. "national" + "India")
+  geography: text("geography").default("global"),
+  geographyLocation: text("geography_location"),
 });
 
 // ── Competitors ───────────────────────────────────────────────
