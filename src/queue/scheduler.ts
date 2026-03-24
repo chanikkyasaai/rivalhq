@@ -6,7 +6,6 @@
 import cron from "node-cron";
 import { getDueSchedules, markScheduleRan, createScan } from "../storage/index.js";
 import { addScanJob } from "./index.js";
-import { runDigestCycle } from "../email/digestScheduler.js";
 import { logger } from "../utils/logger.js";
 
 export function startScheduler() {
@@ -18,7 +17,7 @@ export function startScheduler() {
 
       const due = schedules.filter((s) => {
         if (!s.nextRunAt) return false;
-        return s.nextRunAt <= now;
+        return new Date(s.nextRunAt) <= now;
       });
 
       if (due.length === 0) return;
@@ -68,9 +67,13 @@ export function startScheduler() {
     }
   });
 
-  // Every hour: check if any org's email digest is due
+  // Email digest scheduler — stub in demo mode (no Resend configured)
   cron.schedule("0 * * * *", async () => {
     try {
+      // Only run digest if email is configured
+      const { config } = await import("../config/index.js");
+      if (!config.RESEND_API_KEY) return;
+      const { runDigestCycle } = await import("../email/digestScheduler.js");
       await runDigestCycle();
     } catch (err) {
       logger.error("Digest cycle failed", { error: String(err) });

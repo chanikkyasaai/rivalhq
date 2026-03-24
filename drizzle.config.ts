@@ -1,13 +1,11 @@
-import { defineConfig } from "drizzle-kit";
-import "dotenv/config";
+import type { Config } from "drizzle-kit";
+import path from "path";
 
-export default defineConfig({
+export default {
   schema: "./src/db/schema.ts",
   out: "./drizzle",
-  dialect: "postgresql",
+  dialect: "sqlite",
   dbCredentials: {
-    url: process.env["DATABASE_URL"] ?? "",
+    url: process.env.DB_PATH ?? path.join(process.cwd(), "rivalhq.db"),
   },
-  verbose: true,
-  strict: true,
-});
+} satisfies Config;

@@ -30,6 +30,9 @@ Visit this homepage and discover the following information.
    - Careers/Jobs page (could be /careers, /jobs, /join-us, /work-with-us, etc.)
    - Blog or news section (could be /blog, /news, /updates, /articles, /stories)
    - Changelog or release notes (could be /changelog, /releases, /whats-new, /updates)
+   - Features or solutions page (could be /features, /solutions, /use-cases, /product)
+   - Customers or case studies page (could be /customers, /case-studies, /success-stories)
+   - Integrations or marketplace page (could be /integrations, /marketplace, /apps, /ecosystem)
 
 2. THIRD-PARTY PROFILES — Look for outbound links in footer/header/about to:
    - G2 reviews page (g2.com)
@@ -59,6 +62,9 @@ Return ONLY this JSON object (use null for any field you cannot find):
   "crunchbase_url": string | null,
   "linkedin_url": string | null,
   "twitter_url": string | null,
+  "features_url": string | null,
+  "customers_url": string | null,
+  "integrations_url": string | null,
   "company_type": "b2b_saas" | "b2c" | "dev_tool" | "marketplace" | "agency" | "unknown"
 }`;
 
@@ -89,6 +95,9 @@ function parseReconData(data: Record<string, unknown>): ReconResult {
     crunchbase_url: typeof data.crunchbase_url === "string" ? data.crunchbase_url : null,
     linkedin_url: typeof data.linkedin_url === "string" ? data.linkedin_url : null,
     twitter_url: typeof data.twitter_url === "string" ? data.twitter_url : null,
+    features_url: typeof data.features_url === "string" ? data.features_url : null,
+    customers_url: typeof data.customers_url === "string" ? data.customers_url : null,
+    integrations_url: typeof data.integrations_url === "string" ? data.integrations_url : null,
     discovered_at: new Date().toISOString(),
   };
 

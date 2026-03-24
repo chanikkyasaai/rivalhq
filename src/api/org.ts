@@ -4,7 +4,7 @@
 
 import { Hono } from "hono";
 import { z } from "zod";
-import { requireAuth } from "../auth/middleware.js";
+import { requireAuth, getDemoOrg } from "../auth/middleware.js";
 import {
   createOrganization,
   createUserCompany,
@@ -20,9 +20,10 @@ import {
   createScan,
   getMarketAnalysis,
   getCompetitorKnowledgeEntries,
+  getOrCreateSelfCompetitor,
 } from "../storage/index.js";
 import { addScanJob } from "../queue/index.js";
-import { normalizeUrl, isValidUrl, checkSSRF, withTimeout } from "../utils/helpers.js";
+import { normalizeUrl, isValidUrl, checkSSRF, withTimeout, generateId } from "../utils/helpers.js";
 import { auth } from "../auth/index.js";
 import { db } from "../db/index.js";
 import { orgMembers, discoverySessions, competitors as competitorsTable, scans as scansTable } from "../db/schema.js";
@@ -61,26 +62,35 @@ const EnsureSetupSchema = z.object({
 });
 
 orgApi.post("/setup/ensure", async (c) => {
-  const session = await auth.api.getSession({ headers: c.req.raw.headers });
-  if (!session?.user) return c.json({ error: "Unauthorized" }, 401);
-
   const body = await c.req.json().catch(() => ({}));
   const parsed = EnsureSetupSchema.safeParse(body);
   if (!parsed.success) return c.json({ error: parsed.error.flatten().fieldErrors }, 400);
 
+  const demo = getDemoOrg();
+  let orgId: string;
+  let userName: string | undefined;
+
+  if (demo) {
+    orgId = demo.orgId;
+  } else {
+    const session = await auth.api.getSession({ headers: c.req.raw.headers });
+    if (!session?.user) return c.json({ error: "Unauthorized" }, 401);
+
+    userName = session.user.name ?? undefined;
+
+    const membership = await db.query.orgMembers.findFirst({
+      where: eq(orgMembers.userId, session.user.id),
+    });
+
+    const fallbackOrgName = parsed.data.company_name?.trim() ||
+      (userName ? `${userName} Company` : "My Company");
+
+    orgId = membership?.orgId ?? (await createOrganization(`${fallbackOrgName} Org`, session.user.id)).id;
+  }
+
   const fallbackName =
     parsed.data.company_name?.trim() ||
-    (session.user.name?.trim() ? `${session.user.name.trim()} Company` : "My Company");
-
-  const membership = await db.query.orgMembers.findFirst({
-    where: eq(orgMembers.userId, session.user.id),
-  });
-
-  let orgId = membership?.orgId ?? null;
-  if (!orgId) {
-    const org = await createOrganization(`${fallbackName} Org`, session.user.id);
-    orgId = org.id;
-  }
+    (userName ? `${userName} Company` : "My Company");
 
   let company = await getUserCompany(orgId);
   if (!company) {
@@ -105,6 +115,10 @@ orgApi.post("/setup/ensure", async (c) => {
 });
 
 orgApi.post("/setup", async (c) => {
+  // In demo mode, setup is already complete — return 409
+  const demo = getDemoOrg();
+  if (demo) return c.json({ error: "Setup already complete" }, 409);
+
   const session = await auth.api.getSession({ headers: c.req.raw.headers });
   if (!session?.user) return c.json({ error: "Unauthorized" }, 401);
 
@@ -255,19 +269,7 @@ orgApi.post("/company/analyze", requireAuth, async (c) => {
     return c.json({ error: "Invalid company URL" }, 400);
   }
 
-  const competitors = await listCompetitors(orgId);
-  const existingSelf = competitors.find(
-    (comp) => normalizeUrl(comp.base_url) === normalizedCompanyUrl
-  );
-
-  const selfCompetitor =
-    existingSelf ??
-    (await createCompetitor(
-      orgId,
-      company.name,
-      normalizedCompanyUrl,
-      ["pricing", "jobs", "changelog", "reviews_g2", "reviews_trustpilot"]
-    ));
+  const selfCompetitor = await getOrCreateSelfCompetitor(orgId, company.name, normalizedCompanyUrl);
 
   const scan = await createScan(selfCompetitor.id, orgId);
   await addScanJob(scan.id, selfCompetitor.id, orgId, 5, true);
@@ -485,15 +487,21 @@ orgApi.post("/discovery/start", requireAuth, async (c) => {
   const { company_description, geography, context_text } = parsed.data;
 
   // Create session record
-  const [session] = await db
+  const sessionId = generateId("disc");
+  await db
     .insert(discoverySessions)
     .values({
+      id: sessionId,
       orgId,
       companyDescription: company_description,
       geography,
       contextText: context_text ?? null,
-    })
-    .returning();
+    });
+  const [session] = await db
+    .select()
+    .from(discoverySessions)
+    .where(eq(discoverySessions.id, sessionId))
+    .limit(1);
 
   if (!session) return c.json({ error: "Failed to create discovery session" }, 500);
 

@@ -34,6 +34,9 @@ const URL_MAP_KEYS: Partial<Record<DataSource, keyof UrlMap>> = {
   crunchbase: "crunchbase_url",
   linkedin_company: "linkedin_url",
   twitter: "twitter_url",
+  features: "features_url",
+  customers: "customers_url",
+  integrations: "integrations_url",
 };
 
 const SOURCE_PRIORITY: Record<DataSource, "critical" | "important" | "supplemental"> = {
@@ -50,6 +53,9 @@ const SOURCE_PRIORITY: Record<DataSource, "critical" | "important" | "supplement
   linkedin_company: "supplemental",
   twitter: "supplemental",
   linkedin: "supplemental",
+  features: "important",
+  customers: "important",
+  integrations: "supplemental",
 };
 
 // External services that are always searchable — no discovered URL needed
@@ -65,7 +71,7 @@ const ALWAYS_USE_EXTERNAL: DataSource[] = [
 // Sources that are not useful for certain company types
 const SKIP_FOR_COMPANY_TYPE: Partial<Record<CompanyType, DataSource[]>> = {
   b2c: ["reviews_g2"],                          // G2 focuses on B2B software
-  agency: ["reviews_g2", "changelog", "producthunt"], // Agencies rarely have these
+  agency: ["reviews_g2", "changelog", "producthunt", "features", "integrations"], // Agencies rarely have these
 };
 
 export function planSources(

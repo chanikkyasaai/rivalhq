@@ -9,14 +9,14 @@ import { z } from "zod";
 loadEnv();
 
 const EnvSchema = z.object({
-  TINYFISH_API_KEY: z.string().min(1, "TINYFISH_API_KEY is required"),
-  GROQ_API_KEY: z.string().min(1, "GROQ_API_KEY is required"),
+  TINYFISH_API_KEY: z.string().optional().default(""),
+  GROQ_API_KEY: z.string().optional().default(""),
   OPENROUTER_API_KEY: z.string().optional(),
   ANTHROPIC_API_KEY: z.string().optional(),
-  DATABASE_URL: z.string().url("DATABASE_URL must be a valid PostgreSQL connection string"),
-  REDIS_URL: z.string().default("redis://localhost:6379"),
-  BETTER_AUTH_SECRET: z.string().min(32, "BETTER_AUTH_SECRET must be at least 32 characters"),
-  BETTER_AUTH_URL: z.string().url().default("http://localhost:3000"),
+  DATABASE_URL: z.string().optional().default(""),
+  REDIS_URL: z.string().optional().default(""),
+  BETTER_AUTH_SECRET: z.string().optional().default("demo-secret-not-used-in-demo-mode-32chars"),
+  BETTER_AUTH_URL: z.string().optional().default("http://localhost:3000"),
   PORT: z.coerce.number().int().positive().default(3000),
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   // Optional: Google OAuth
@@ -29,6 +29,10 @@ const EnvSchema = z.object({
   // Optional: Email digest (Resend)
   RESEND_API_KEY: z.string().optional(),
   RESEND_FROM_EMAIL: z.string().optional(),
+  // Demo mode — bypasses auth, uses SQLite, no Redis
+  DEMO_MODE: z.string().optional().default("true"),
+  // SQLite DB path
+  DB_PATH: z.string().optional(),
 });
 
 function loadConfig() {
@@ -48,6 +52,9 @@ function loadConfig() {
 export const config = loadConfig();
 
 export const IS_DEV = config.NODE_ENV === "development";
+
+// Demo mode: true when DEMO_MODE is not explicitly "false"
+export const IS_DEMO = config.DEMO_MODE !== "false";
 
 // TinyFish single SSE endpoint
 export const TINYFISH_API_URL = "https://agent.tinyfish.ai/v1/automation/run-sse";

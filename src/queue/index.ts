@@ -1,9 +1,8 @@
 // ─────────────────────────────────────────────────────────────
-// RivalHQ — BullMQ Queue
+// RivalHQ — In-Memory Job Queue (demo mode, no Redis)
 // ─────────────────────────────────────────────────────────────
 
-import { Queue } from "bullmq";
-import { config } from "../config/index.js";
+import { logger } from "../utils/logger.js";
 
 export interface ScanJobData {
   scanId: string;
@@ -12,36 +11,45 @@ export interface ScanJobData {
   isSelfScan?: boolean;
 }
 
-export const scanQueue = new Queue<ScanJobData>("scans", {
-  connection: { url: config.REDIS_URL },
-  defaultJobOptions: {
-    attempts: 3,
-    backoff: { type: "exponential", delay: 5000 },
-    removeOnComplete: { count: 100 },
-    removeOnFail: { count: 50 },
-  },
-});
+type JobHandler = (data: ScanJobData) => Promise<void>;
+
+let _handler: JobHandler | null = null;
+const _queue: ScanJobData[] = [];
+let _running = 0;
+const MAX_CONCURRENCY = 3;
+
+export function registerJobHandler(handler: JobHandler) {
+  _handler = handler;
+}
+
+async function processNext() {
+  if (!_handler || _running >= MAX_CONCURRENCY || _queue.length === 0) return;
+  const job = _queue.shift();
+  if (!job) return;
+  _running++;
+  try {
+    await _handler(job);
+  } catch (err) {
+    logger.error("Scan job failed", { scanId: job.scanId, error: String(err) });
+  } finally {
+    _running--;
+    // Process next job after a short delay
+    setTimeout(processNext, 100);
+  }
+}
 
 export async function addScanJob(
   scanId: string,
   competitorId: string,
   orgId: string,
-  priority = 5,
+  _priority = 5,
   isSelfScan = false
 ): Promise<void> {
-  await scanQueue.add(
-    "run-scan",
-    { scanId, competitorId, orgId, ...(isSelfScan ? { isSelfScan: true } : {}) },
-    { priority }
-  );
+  _queue.push({ scanId, competitorId, orgId, isSelfScan });
+  logger.info("Scan job queued", { scanId, competitorId, queueLength: _queue.length });
+  setTimeout(processNext, 50);
 }
 
-export async function checkRedisHealth(): Promise<boolean> {
-  try {
-    const client = scanQueue.client;
-    await (await client).ping();
-    return true;
-  } catch {
-    return false;
-  }
+export function getQueueStats() {
+  return { waiting: _queue.length, running: _running };
 }

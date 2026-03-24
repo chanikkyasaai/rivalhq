@@ -22,15 +22,15 @@ import type {
 } from "../types/index.js";
 
 export interface RawResult {
-  source: DataSource;
+  source: DataSource | string;
   url: string;
   success: boolean;
   data: Record<string, unknown> | null;
   error?: string;
 }
 
-const CRITICAL_SOURCES: DataSource[] = ["pricing", "jobs"];
-const IMPORTANT_SOURCES: DataSource[] = ["changelog", "reviews_g2", "reviews_trustpilot"];
+const CRITICAL_SOURCES: string[] = ["pricing", "jobs"];
+const IMPORTANT_SOURCES: string[] = ["changelog", "reviews_g2", "reviews_trustpilot", "reviews", "features", "customers"];
 
 const CRITICAL_WEIGHT = 25;
 const IMPORTANT_WEIGHT = 15;
@@ -45,7 +45,7 @@ const CONFIDENCE_MULTIPLIER: Record<DataBlockConfidence, number> = {
 // ── Per-source quality assessment ─────────────────────────────
 
 function assessQuality(
-  source: DataSource,
+  source: DataSource | string,
   data: Record<string, unknown>
 ): { status: DataBlockStatus; confidence: DataBlockConfidence; items_found: number } {
   switch (source) {

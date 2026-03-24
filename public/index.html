@@ -1113,85 +1113,28 @@ function setHash(route) {
 }
 
 async function init() {
-  const { route: hash, params } = getHashState();
-  logClient('info', 'flow', 'Route init', { hash, query: params.toString() });
+  // ── DEMO MODE: No auth required — load war room directly ──────
+  const { route: hash } = getHashState();
 
-  pendingAuthError = authErrorMessage(params.get('error'));
-
-  // Show auth pages immediately without checking session (for speed)
-  if (hash === 'login') { renderLogin({ keepHash: true, authError: pendingAuthError }); return; }
-  if (hash === 'signup') { renderSignup(); return; }
-  if (hash === 'onboarding') {
-    // Need session to onboard
-    const s = await fetch('/api/auth/get-session', { credentials: 'include' });
-    const sd = await s.json().catch(() => null);
-    if (!sd?.user) { renderLogin({ authError: pendingAuthError }); return; }
-    state.user = sd.user;
-
-    const ensured = await ensureSetupContext();
-    if (!ensured) {
-      renderLogin({ authError: 'Unable to initialize your account. Please sign in again.' });
-      return;
-    }
-
-    const me = await api('GET', '/me');
-    if (me.ok && me.data?.company) {
-      state.company = me.data.company;
-      if (redirectToProfileCompletion('onboarding_route', me.data.company)) return;
-    } else if (isNoOrgError(me)) {
-      const ensuredRetry = await ensureSetupContext();
-      if (ensuredRetry?.company && redirectToProfileCompletion('onboarding_route_ensure_retry', ensuredRetry.company)) return;
-    }
-
-    renderOnboarding(1);
-    return;
-  }
-
-  // For all other routes, verify session first
-  const session = await fetch('/api/auth/get-session', { credentials: 'include' });
-  const sessionData = await session.json().catch(() => null);
-
-  if (!sessionData?.user) {
-    renderLogin({ authError: pendingAuthError });
-    return;
-  }
-
-  state.user = sessionData.user;
-
-  const ensured = await ensureSetupContext();
-  if (!ensured) {
-    renderLogin({ authError: 'Account initialization failed. Please sign in again.' });
-    return;
-  }
-
+  // Load company profile (auth bypassed on server, default org used)
   const me = await api('GET', '/me');
 
-  if (!me.ok) {
-    if (isNoOrgError(me)) {
-      const ensuredRetry = await ensureSetupContext();
-      if (ensuredRetry?.company && redirectToProfileCompletion('post_login_ensure_retry', ensuredRetry.company)) {
-        return;
-      }
-    }
-    renderLogin({ authError: 'Unable to load account. Please sign in again.' });
-    return;
-  }
-
-  if (redirectToProfileCompletion('post_login', me.data?.company ?? null)) {
+  if (!me.ok || !me.data?.company) {
+    // No company set up yet — show quick setup
+    renderOnboarding(1);
     return;
   }
 
   state.company = me.data.company;
   await loadWarRoom();
-  void ensureSelfBaselineAuto();
 
-  // If no competitors yet, go to onboarding instead of empty war room
-  if (state.competitors.length === 0 && hash !== 'warroom') {
+  // If no competitors yet, go to onboarding to add them
+  if (state.competitors.length === 0) {
     renderOnboarding(1);
     return;
   }
 
-  // Handle direct deep-link to settings (e.g. from email digest footer)
+  // Handle settings deep-link
   if (hash === 'settings') {
     renderWarRoom();
     setTimeout(() => renderSettings(), 0);

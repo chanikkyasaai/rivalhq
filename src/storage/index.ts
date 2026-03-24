@@ -1,9 +1,9 @@
 // ─────────────────────────────────────────────────────────────
-// RivalHQ — Storage Layer (PostgreSQL via Drizzle)
+// RivalHQ — Storage Layer (SQLite via Drizzle)
 // ─────────────────────────────────────────────────────────────
 
-import { eq, desc, and, sql, ne, gt } from "drizzle-orm";
-import { db } from "../db/index.js";
+import { eq, desc, and, ne, gt } from "drizzle-orm";
+import { db, sqlite } from "../db/index.js";
 import {
   scans,
   competitors,
@@ -30,6 +30,7 @@ import type {
   KnowledgeEntry,
 } from "../types/index.js";
 import type { KBEntry } from "../agent/knowledgeExtractor.js";
+import { generateId } from "../utils/helpers.js";
 import { logger } from "../utils/logger.js";
 
 // ── Scans ─────────────────────────────────────────────────────
@@ -38,11 +39,12 @@ export async function createScan(
   competitorId: string,
   orgId: string
 ): Promise<ScanJob> {
-  const [row] = await db
+  const id = generateId("scan");
+  await db
     .insert(scans)
-    .values({ competitorId, orgId })
-    .returning();
+    .values({ id, competitorId, orgId });
 
+  const row = await db.query.scans.findFirst({ where: eq(scans.id, id) });
   if (!row) throw new Error("Failed to create scan");
   return rowToScan(row);
 }
@@ -73,17 +75,22 @@ export async function updateScanStatus(
       status,
       ...(progress !== undefined ? { progress } : {}),
       ...(error !== undefined ? { error } : {}),
-      updatedAt: new Date(),
+      updatedAt: new Date().toISOString(),
     })
     .where(eq(scans.id, id));
 }
 
 export async function appendScanLog(id: string, entry: AgentLogEntry): Promise<void> {
+  // SQLite: fetch current log, append, save back
+  const row = await db.query.scans.findFirst({ where: eq(scans.id, id) });
+  if (!row) return;
+  const currentLog = (row.log as AgentLogEntry[]) ?? [];
+  currentLog.push(entry);
   await db
     .update(scans)
     .set({
-      log: sql`log || ${JSON.stringify([entry])}::jsonb`,
-      updatedAt: new Date(),
+      log: currentLog,
+      updatedAt: new Date().toISOString(),
     })
     .where(eq(scans.id, id));
 }
@@ -91,7 +98,7 @@ export async function appendScanLog(id: string, entry: AgentLogEntry): Promise<v
 export async function updateScanProgress(id: string, progress: number): Promise<void> {
   await db
     .update(scans)
-    .set({ progress, updatedAt: new Date() })
+    .set({ progress, updatedAt: new Date().toISOString() })
     .where(eq(scans.id, id));
 }
 
@@ -111,7 +118,7 @@ export async function setScanResult(
       changeScore: result.change_report?.change_score ?? null,
       hasSignificantChanges: result.change_report?.has_significant_changes ?? null,
       ...(prevScanId !== undefined ? { prevScanId } : {}),
-      updatedAt: new Date(),
+      updatedAt: new Date().toISOString(),
     })
     .where(eq(scans.id, id));
 }
@@ -136,23 +143,24 @@ export async function getPreviousCompletedScan(
 export async function updateScanResult(id: string, result: CompetitorAnalysis): Promise<void> {
   await db
     .update(scans)
-    .set({ result: result as unknown, updatedAt: new Date() })
+    .set({ result: result as unknown, updatedAt: new Date().toISOString() })
     .where(eq(scans.id, id));
 }
 
 export async function setScanError(id: string, error: string): Promise<void> {
   await db
     .update(scans)
-    .set({ error, status: "error", updatedAt: new Date() })
+    .set({ error, status: "error", updatedAt: new Date().toISOString() })
     .where(eq(scans.id, id));
 }
 
 export async function deleteScan(id: string, orgId: string): Promise<boolean> {
-  const result = await db
-    .delete(scans)
-    .where(and(eq(scans.id, id), eq(scans.orgId, orgId)))
-    .returning();
-  return result.length > 0;
+  const existing = await db.query.scans.findFirst({
+    where: and(eq(scans.id, id), eq(scans.orgId, orgId)),
+  });
+  if (!existing) return false;
+  await db.delete(scans).where(and(eq(scans.id, id), eq(scans.orgId, orgId)));
+  return true;
 }
 
 // ── Competitors ───────────────────────────────────────────────
@@ -161,12 +169,14 @@ export async function createCompetitor(
   orgId: string,
   companyName: string,
   baseUrl: string,
-  sources: DataSource[]
+  sources: DataSource[],
+  isOwnCompany = false
 ): Promise<Competitor> {
-  const [row] = await db
+  const id = generateId("comp");
+  await db
     .insert(competitors)
-    .values({ orgId, companyName, baseUrl, sources })
-    .returning();
+    .values({ id, orgId, companyName, baseUrl, sources, isOwnCompany });
+  const row = await db.query.competitors.findFirst({ where: eq(competitors.id, id) });
   if (!row) throw new Error("Failed to create competitor");
   return rowToCompetitor(row);
 }
@@ -178,11 +188,15 @@ export async function getCompetitor(id: string, orgId: string): Promise<Competit
   return row ? rowToCompetitor(row) : null;
 }
 
-export async function listCompetitors(orgId: string): Promise<Competitor[]> {
+export async function listCompetitors(orgId: string, includeOwnCompany = false): Promise<Competitor[]> {
   const rows = await db
     .select()
     .from(competitors)
-    .where(and(eq(competitors.orgId, orgId), eq(competitors.isActive, true)));
+    .where(
+      includeOwnCompany
+        ? and(eq(competitors.orgId, orgId), eq(competitors.isActive, true))
+        : and(eq(competitors.orgId, orgId), eq(competitors.isActive, true), eq(competitors.isOwnCompany, false))
+    );
   return rows.map(rowToCompetitor);
 }
 
@@ -191,11 +205,13 @@ export async function updateCompetitor(
   orgId: string,
   updates: Partial<{ companyName: string; baseUrl: string; sources: DataSource[]; isActive: boolean }>
 ): Promise<Competitor | null> {
-  const [row] = await db
+  await db
     .update(competitors)
     .set(updates)
-    .where(and(eq(competitors.id, id), eq(competitors.orgId, orgId)))
-    .returning();
+    .where(and(eq(competitors.id, id), eq(competitors.orgId, orgId)));
+  const row = await db.query.competitors.findFirst({
+    where: and(eq(competitors.id, id), eq(competitors.orgId, orgId)),
+  });
   return row ? rowToCompetitor(row) : null;
 }
 
@@ -212,12 +228,59 @@ export async function saveCompetitorRecon(
 }
 
 export async function softDeleteCompetitor(id: string, orgId: string): Promise<boolean> {
-  const result = await db
+  const existing = await db.query.competitors.findFirst({
+    where: and(eq(competitors.id, id), eq(competitors.orgId, orgId)),
+  });
+  if (!existing) return false;
+  await db
     .update(competitors)
     .set({ isActive: false })
-    .where(and(eq(competitors.id, id), eq(competitors.orgId, orgId)))
-    .returning();
-  return result.length > 0;
+    .where(and(eq(competitors.id, id), eq(competitors.orgId, orgId)));
+  return true;
+}
+
+export async function getOrCreateSelfCompetitor(
+  orgId: string,
+  companyName: string,
+  baseUrl: string
+): Promise<Competitor> {
+  // Find existing self-competitor for this org
+  const existing = await db.query.competitors.findFirst({
+    where: and(
+      eq(competitors.orgId, orgId),
+      eq(competitors.isOwnCompany, true),
+      eq(competitors.isActive, true)
+    ),
+  });
+
+  if (existing) {
+    // Update name/URL if company profile changed
+    const needsUpdate = existing.companyName !== companyName || existing.baseUrl !== baseUrl;
+    if (needsUpdate) {
+      await db
+        .update(competitors)
+        .set({ companyName, baseUrl })
+        .where(eq(competitors.id, existing.id));
+      const updated = await db.query.competitors.findFirst({ where: eq(competitors.id, existing.id) });
+      return rowToCompetitor(updated!);
+    }
+    return rowToCompetitor(existing);
+  }
+
+  // Create new self-competitor with comprehensive source list
+  const allSources: DataSource[] = [
+    "pricing", "jobs", "changelog", "features", "customers",
+    "reviews_g2", "reviews_trustpilot", "reddit", "producthunt",
+    "crunchbase", "linkedin_company", "blog", "news",
+  ];
+
+  const id = generateId("comp");
+  await db
+    .insert(competitors)
+    .values({ id, orgId, companyName, baseUrl, sources: allSources, isOwnCompany: true });
+  const row = await db.query.competitors.findFirst({ where: eq(competitors.id, id) });
+  if (!row) throw new Error("Failed to create self competitor");
+  return rowToCompetitor(row);
 }
 
 // ── Latest scan per competitor ────────────────────────────────
@@ -245,10 +308,11 @@ export async function createUserCompany(
     keyStrengths: string[];
   }
 ): Promise<UserCompany> {
-  const [row] = await db
+  const id = generateId("uc");
+  await db
     .insert(userCompanies)
-    .values({ orgId, ...data })
-    .returning();
+    .values({ id, orgId, ...data });
+  const row = await db.query.userCompanies.findFirst({ where: eq(userCompanies.id, id) });
   if (!row) throw new Error("Failed to create user company");
   return rowToUserCompany(row);
 }
@@ -274,11 +338,13 @@ export async function updateUserCompany(
     geographyLocation: string;
   }>
 ): Promise<UserCompany | null> {
-  const [row] = await db
+  await db
     .update(userCompanies)
-    .set({ ...data, updatedAt: new Date() })
-    .where(eq(userCompanies.orgId, orgId))
-    .returning();
+    .set({ ...data, updatedAt: new Date().toISOString() })
+    .where(eq(userCompanies.orgId, orgId));
+  const row = await db.query.userCompanies.findFirst({
+    where: eq(userCompanies.orgId, orgId),
+  });
   return row ? rowToUserCompany(row) : null;
 }
 
@@ -298,7 +364,7 @@ export async function saveMarketAnalysis(
 ): Promise<void> {
   await db
     .update(userCompanies)
-    .set({ marketAnalysis: analysis as unknown, marketAnalysisAt: new Date() })
+    .set({ marketAnalysis: analysis as unknown, marketAnalysisAt: new Date().toISOString() })
     .where(eq(userCompanies.orgId, orgId));
 }
 
@@ -310,7 +376,7 @@ export async function saveSelfAnalysis(
 ): Promise<void> {
   await db
     .update(userCompanies)
-    .set({ selfAnalysis: analysis as unknown, selfAnalysisAt: new Date() })
+    .set({ selfAnalysis: analysis as unknown, selfAnalysisAt: new Date().toISOString() })
     .where(eq(userCompanies.orgId, orgId));
 }
 
@@ -325,6 +391,7 @@ export async function saveKnowledgeEntries(
   if (entries.length === 0) return;
   await db.insert(knowledgeEntries).values(
     entries.map((e) => ({
+      id: generateId("kb"),
       orgId,
       competitorId,
       scanId,
@@ -362,20 +429,23 @@ export async function getCompetitorKnowledgeEntries(
     body: row.body,
     entry_type: row.entryType as KnowledgeEntry["entry_type"],
     tags: (row.tags as string[]) ?? [],
-    created_at: row.createdAt.toISOString(),
+    created_at: row.createdAt ?? new Date().toISOString(),
   }));
 }
 
 // ── Organization setup ────────────────────────────────────────
 
 export async function createOrganization(name: string, ownerId: string) {
-  const [org] = await db
+  const orgId = generateId("org");
+  await db
     .insert(organizations)
-    .values({ name, ownerId })
-    .returning();
-  if (!org) throw new Error("Failed to create organization");
+    .values({ id: orgId, name, ownerId });
 
-  await db.insert(orgMembers).values({ orgId: org.id, userId: ownerId, role: "owner" });
+  const memId = generateId("mem");
+  await db.insert(orgMembers).values({ id: memId, orgId, userId: ownerId, role: "owner" });
+
+  const org = await db.query.organizations.findFirst({ where: eq(organizations.id, orgId) });
+  if (!org) throw new Error("Failed to create organization");
   return org;
 }
 
@@ -398,15 +468,17 @@ export async function upsertSchedule(
     where: eq(scanSchedules.competitorId, competitorId),
   });
 
+  const nextRunAtStr = nextRunAt ? nextRunAt.toISOString() : null;
+
   if (existing) {
     await db
       .update(scanSchedules)
-      .set({ frequency, nextRunAt, isActive: frequency !== "manual" })
+      .set({ frequency, nextRunAt: nextRunAtStr, isActive: frequency !== "manual" })
       .where(eq(scanSchedules.competitorId, competitorId));
   } else {
     await db
       .insert(scanSchedules)
-      .values({ competitorId, frequency, nextRunAt, isActive: frequency !== "manual" });
+      .values({ id: generateId("sch"), competitorId, frequency, nextRunAt: nextRunAtStr, isActive: frequency !== "manual" });
   }
 }
 
@@ -420,7 +492,7 @@ export async function getDueSchedules() {
 export async function markScheduleRan(id: string, nextRunAt: Date) {
   await db
     .update(scanSchedules)
-    .set({ lastRunAt: new Date(), nextRunAt })
+    .set({ lastRunAt: new Date().toISOString(), nextRunAt: nextRunAt.toISOString() })
     .where(eq(scanSchedules.id, id));
 }
 
@@ -438,8 +510,8 @@ function rowToScan(row: ScanRow): ScanJob {
     status: row.status as ScanJob["status"],
     progress: row.progress,
     log: (row.log as AgentLogEntry[]) ?? [],
-    created_at: row.createdAt.toISOString(),
-    updated_at: row.updatedAt.toISOString(),
+    created_at: row.createdAt ?? new Date().toISOString(),
+    updated_at: row.updatedAt ?? new Date().toISOString(),
   };
   if (row.result != null) base.result = row.result as CompetitorAnalysis;
   if (row.error != null) base.error = row.error;
@@ -459,7 +531,8 @@ function rowToCompetitor(row: CompetitorRow): Competitor {
     base_url: row.baseUrl,
     sources: (row.sources as DataSource[]) ?? ["pricing", "jobs", "changelog"],
     is_active: row.isActive,
-    created_at: row.createdAt.toISOString(),
+    is_own_company: row.isOwnCompany,
+    created_at: row.createdAt ?? new Date().toISOString(),
   };
   if (row.urlMap != null) base.url_map = row.urlMap as UrlMap;
   if (row.companyType != null) base.company_type = row.companyType as CompanyType;
@@ -482,7 +555,7 @@ function rowToUserCompany(row: UserCompanyRow): UserCompany {
     base.email_digest_frequency = row.emailDigestFrequency as "daily" | "weekly";
   }
   if (row.emailDigestLastSentAt != null) {
-    base.email_digest_last_sent_at = row.emailDigestLastSentAt.toISOString();
+    base.email_digest_last_sent_at = row.emailDigestLastSentAt;
   }
   if (row.geography != null) base.geography = row.geography;
   if (row.geographyLocation != null) base.geography_location = row.geographyLocation;
@@ -506,7 +579,7 @@ export async function getOrgsForDigest(): Promise<
   return rows.map((r) => ({
     orgId: r.orgId,
     frequency: r.frequency ?? "weekly",
-    lastSentAt: r.lastSentAt ?? null,
+    lastSentAt: r.lastSentAt ? new Date(r.lastSentAt) : null,
   }));
 }
 
@@ -514,6 +587,8 @@ export async function getRecentSignificantScans(
   orgId: string,
   since: Date
 ): Promise<ScanJob[]> {
+  // SQLite stores dates as ISO strings — lexicographic comparison works for ISO 8601
+  const sinceStr = since.toISOString();
   const rows = await db
     .select()
     .from(scans)
@@ -521,7 +596,7 @@ export async function getRecentSignificantScans(
       and(
         eq(scans.orgId, orgId),
         eq(scans.hasSignificantChanges, true),
-        gt(scans.updatedAt, since)
+        gt(scans.updatedAt, sinceStr)
       )
     )
     .orderBy(desc(scans.updatedAt));
@@ -541,7 +616,7 @@ export async function getRecentSignificantScans(
 export async function markDigestSent(orgId: string): Promise<void> {
   await db
     .update(userCompanies)
-    .set({ emailDigestLastSentAt: new Date() })
+    .set({ emailDigestLastSentAt: new Date().toISOString() })
     .where(eq(userCompanies.orgId, orgId));
 }
 
@@ -558,10 +633,54 @@ export async function getOrgOwnerEmail(orgId: string): Promise<string | null> {
 // Health check helper
 export async function checkDbHealth(): Promise<boolean> {
   try {
-    await db.execute(`SELECT 1`);
+    sqlite.prepare("SELECT 1").get();
     return true;
   } catch (err) {
     logger.error("DB health check failed", { error: String(err) });
     return false;
   }
+}
+
+// ── Demo Bootstrap ────────────────────────────────────────────
+
+export async function bootstrapDemoData(): Promise<{ orgId: string; userId: string }> {
+  const userId = "demo-user-001";
+  const userEmail = "demo@rivalhq.com";
+
+  // Ensure user exists
+  const existingUser = await db.query.users.findFirst({ where: eq(users.id, userId) });
+  if (!existingUser) {
+    await db.insert(users).values({
+      id: userId,
+      email: userEmail,
+      name: "Demo User",
+      emailVerified: true,
+    });
+  }
+
+  // Ensure org exists for this user
+  const existingMember = await db.query.orgMembers.findFirst({
+    where: eq(orgMembers.userId, userId),
+  });
+
+  if (existingMember) {
+    return { orgId: existingMember.orgId, userId };
+  }
+
+  // Create org
+  const orgId = generateId("org");
+  await db.insert(organizations).values({ id: orgId, name: "Demo Organization", ownerId: userId });
+  const memId = generateId("mem");
+  await db.insert(orgMembers).values({ id: memId, orgId, userId, role: "owner" });
+
+  logger.info("Demo org bootstrapped", { orgId, userId });
+  return { orgId, userId };
+}
+
+// ── Account reset ─────────────────────────────────────────────
+
+export async function deleteAllCompetitorsForOrg(orgId: string): Promise<void> {
+  // First delete all scans for this org (cascade would handle it, but be explicit)
+  await db.delete(scans).where(eq(scans.orgId, orgId));
+  await db.delete(competitors).where(eq(competitors.orgId, orgId));
 }

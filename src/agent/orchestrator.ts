@@ -27,6 +27,9 @@ import type {
   ProductHuntData,
   CrunchbaseData,
   LinkedInCompanyData,
+  FeaturesData,
+  CustomersData,
+  IntegrationsData,
   DataSource,
   AgentLogEntry,
   CompanyType,
@@ -41,6 +44,8 @@ import { reconCompetitor, isReconStale } from "./recon.js";
 import { planSources } from "./sourcePlanner.js";
 import { buildDataBlocks, scoreCompleteness } from "./validator.js";
 import type { RawResult } from "./validator.js";
+import { discoverCompetitorUrls, buildGoalForUrl } from "./webSearch.js";
+import type { DiscoveredUrlCategory } from "./webSearch.js";
 import { saveCompetitorRecon, getCompetitorKnowledgeEntries } from "../storage/index.js";
 import { generateId } from "../utils/helpers.js";
 import { logger } from "../utils/logger.js";
@@ -76,6 +81,8 @@ const SYNTHESIS_SKIPPED: {
     how_you_win: [],
     proof_points: [],
     watch_out_for: [],
+    deal_killers: [],
+    ideal_target_accounts: [],
   },
   summary:
     "Insufficient data collected for strategic analysis. The completeness score was below the minimum threshold. Raw data (if any) is available in the Raw Data tab.",
@@ -84,7 +91,7 @@ const SYNTHESIS_SKIPPED: {
 };
 
 function makeLog(
-  source: DataSource | "synthesis" | "system",
+  source: DataSource | "synthesis" | "system" | string,
   message: string,
   type: AgentLogEntry["type"],
   elapsed_ms: number
@@ -93,7 +100,7 @@ function makeLog(
     id: generateId("log"),
     timestamp: new Date().toISOString(),
     elapsed_ms,
-    source,
+    source: source as AgentLogEntry["source"],
     message,
     type,
   };
@@ -109,7 +116,7 @@ export async function runScan(
   const scanStart = startTime();
 
   const log = (
-    source: DataSource | "synthesis" | "system",
+    source: DataSource | "synthesis" | "system" | string,
     message: string,
     type: AgentLogEntry["type"] = "navigate"
   ) => {
@@ -121,69 +128,71 @@ export async function runScan(
 
   const progress = (pct: number) => onProgress("progress", pct);
 
-  log("system", `Starting scan for ${competitor.company_name}`, "navigate");
+  log("system", `Starting 360° scan for ${competitor.company_name}`, "navigate");
   onProgress("status", "running");
 
-  // ── Step 0: RECON ──────────────────────────────────────────
-  // Check if we have a fresh url_map cached; if not, run recon
+  // ── Step 0: DYNAMIC WEB DISCOVERY ─────────────────────────
+  // Search the web to find ALL relevant sources — not just fixed URLs.
+  // This is what makes RivalHQ different: we discover what we don't know to look for.
 
   let urlMap = competitor.url_map ?? null;
   let companyType: CompanyType = competitor.company_type ?? "unknown";
 
-  const needsRecon = !urlMap || isReconStale(urlMap.discovered_at);
+  interface DynSource { source: DataSource | string; url: string; priority: "critical" | "important" | "supplemental"; goal?: string; }
+  let planned: DynSource[] = [];
 
-  if (needsRecon) {
-    log("system", `Running recon on ${competitor.base_url} to discover real URLs...`, "navigate");
-    progress(5);
+  log("system", `Running 360° web discovery — finding all relevant sources across the web...`, "navigate");
+  progress(5);
 
-    const recon = await reconCompetitor(competitor.base_url, competitor.company_name);
+  try {
+    const discovered = await discoverCompetitorUrls(competitor.company_name, competitor.base_url, 15);
 
-    if (recon) {
-      urlMap = recon.url_map;
-      companyType = recon.company_type;
-      log(
-        "system",
-        `Recon complete: type=${companyType}, found ${Object.values(recon.url_map).filter((v) => v !== null && v !== recon.url_map.discovered_at).length} URLs`,
-        "extract"
-      );
+    if (discovered.length > 0) {
+      const categories = [...new Set(discovered.map(u => u.category))];
+      log("system", `Discovered ${discovered.length} sources: ${categories.join(", ")}`, "extract");
 
-      // Persist to DB so next scan reuses it for 30 days
-      await saveCompetitorRecon(competitor.id, competitor.org_id, urlMap, companyType).catch(
-        (err) => logger.warn("[recon] Failed to save recon result", { error: String(err) })
-      );
-    } else {
-      log("system", "Recon failed — will use fallback URL guessing for this scan", "error");
+      const priorityMap: Record<DiscoveredUrlCategory, "critical" | "important" | "supplemental"> = {
+        pricing: "critical", jobs: "critical",
+        reviews: "important", features: "important", changelog: "important",
+        customers: "important", funding: "important",
+        community: "supplemental", comparison: "supplemental", news: "supplemental",
+        blog: "supplemental", integrations: "supplemental", technical: "supplemental", other: "supplemental",
+      };
+
+      planned = discovered
+        .filter(u => u.score >= 4)
+        .map(u => ({
+          source: u.category as DataSource,
+          url: u.url,
+          priority: priorityMap[u.category] ?? "supplemental",
+          goal: buildGoalForUrl(u),
+        }))
+        .sort((a, b) => { const o = { critical: 0, important: 1, supplemental: 2 }; return o[a.priority] - o[b.priority]; });
     }
-  } else {
-    log(
-      "system",
-      `Using cached URL map (discovered ${new Date(urlMap!.discovered_at).toLocaleDateString()})`,
-      "navigate"
-    );
+  } catch (discoveryErr) {
+    log("system", `Web discovery failed: ${String(discoveryErr)} — falling back to fixed sources`, "error");
   }
 
-  progress(10);
+  // Fallback: use cached recon + fixed source plan if web discovery found nothing
+  if (planned.length === 0) {
+    log("system", "Using fallback adaptive source plan...", "navigate");
+    const needsRecon = !urlMap || isReconStale(urlMap.discovered_at);
+    if (needsRecon) {
+      const recon = await reconCompetitor(competitor.base_url, competitor.company_name);
+      if (recon) {
+        urlMap = recon.url_map;
+        companyType = recon.company_type;
+        await saveCompetitorRecon(competitor.id, competitor.org_id, urlMap, companyType).catch(() => {});
+        log("system", `Recon complete: type=${companyType}`, "extract");
+      }
+    }
+    const requestedSources = competitor.sources.filter(s => s !== "twitter" && s !== "linkedin") as DataSource[];
+    planned = planSources(requestedSources, urlMap, companyType, competitor.base_url, competitor.company_name);
+  }
 
-  // ── Step 1: PLAN ──────────────────────────────────────────
-  // Build adaptive source list using discovered URLs
+  log("system", `Source plan (${planned.length} sources): ${planned.slice(0, 8).map(p => `${p.source}(${p.priority})`).join(", ")}${planned.length > 8 ? ` +${planned.length - 8} more` : ""}`, "navigate");
 
-  const requestedSources = competitor.sources.filter(
-    (s) => s !== "twitter" && s !== "linkedin" // require login, skip for now
-  ) as DataSource[];
-
-  const planned = planSources(
-    requestedSources,
-    urlMap,
-    companyType,
-    competitor.base_url,
-    competitor.company_name
-  );
-
-  log(
-    "system",
-    `Source plan: ${planned.map((p) => `${p.source}(${p.priority})`).join(", ")}`,
-    "navigate"
-  );
+  progress(15);
 
   // ── Step 2: FETCH ─────────────────────────────────────────
   // Scrape each planned source and collect raw results
@@ -199,10 +208,11 @@ export async function runScan(
   let completed = 0;
 
   for (const planned_source of planned) {
-    const { source, url } = planned_source;
+    const { source, url } = planned_source as DynSource;
     const sourceStart = startTime();
-    const goal = buildGoal(source);
-    const browserProfile = getBrowserProfile(source);
+    // Use dynamic goal if provided (from web discovery), else fall back to fixed goal
+    const goal = (planned_source as { goal?: string }).goal ?? buildGoal(source as DataSource);
+    const browserProfile = getBrowserProfile(source as DataSource);
 
     log(source, `Deploying agent → ${url}`, "navigate");
 
@@ -374,7 +384,7 @@ export async function runScan(
 
 function assignExtraction(
   intel: ExtractedIntelligence,
-  source: DataSource,
+  source: DataSource | string,
   data: Record<string, unknown>
 ): void {
   switch (source) {
@@ -411,6 +421,31 @@ function assignExtraction(
       break;
     case "linkedin_company":
       intel.linkedin_company = data as unknown as LinkedInCompanyData;
+      break;
+    case "features":
+      intel.features = data as unknown as FeaturesData;
+      break;
+    case "customers":
+    case "comparison":  // comparison pages → store in customers_data slot
+      if (!intel.customers_data) intel.customers_data = data as unknown as CustomersData;
+      break;
+    case "integrations":
+    case "technical":   // technical docs → integrations slot
+      if (!intel.integrations) intel.integrations = data as unknown as IntegrationsData;
+      break;
+    case "reviews":     // generic reviews from web discovery
+      if (!intel.reviews) intel.reviews = data as unknown as ReviewsData;
+      break;
+    case "community":   // reddit/HN/PH community mentions
+      if (!intel.reddit) intel.reddit = data as unknown as RedditData;
+      else if (!intel.producthunt) intel.producthunt = data as unknown as ProductHuntData;
+      break;
+    case "funding":     // crunchbase-style funding data
+      if (!intel.crunchbase) intel.crunchbase = data as unknown as CrunchbaseData;
+      break;
+    // Unknown/other dynamic sources: log but don't crash
+    default:
+      logger.debug("[orchestrator] Unhandled source type, skipping", { source });
       break;
   }
 }

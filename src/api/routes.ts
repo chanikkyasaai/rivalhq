@@ -15,7 +15,7 @@ import {
   appendScanLog,
   getLatestScan,
 } from "../storage/index.js";
-import { addScanJob, checkRedisHealth } from "../queue/index.js";
+import { addScanJob, getQueueStats } from "../queue/index.js";
 import { checkDbHealth } from "../storage/index.js";
 import { subscribe, emit, formatSSE } from "../utils/sse.js";
 import { logger } from "../utils/logger.js";
@@ -31,20 +31,21 @@ export const api = new Hono();
 // ── Health ────────────────────────────────────────────────────
 
 api.get("/health", async (c) => {
-  const [dbOk, redisOk] = await Promise.all([checkDbHealth(), checkRedisHealth()]);
-  const status = dbOk && redisOk ? "ok" : "degraded";
+  const dbOk = await checkDbHealth();
+  const queueStats = getQueueStats();
+  const status = dbOk ? "ok" : "degraded";
   return c.json({
     status,
     db: dbOk ? "ok" : "error",
-    redis: redisOk ? "ok" : "error",
+    queue: queueStats,
     timestamp: new Date().toISOString(),
-  }, dbOk && redisOk ? 200 : 503);
+  }, dbOk ? 200 : 503);
 });
 
 // ── Scans ─────────────────────────────────────────────────────
 
 const CreateScanSchema = z.object({
-  competitor_id: z.string().uuid("competitor_id must be a valid UUID"),
+  competitor_id: z.string().min(1, "competitor_id is required"),
 });
 
 api.post("/scans", requireAuth, async (c) => {
@@ -221,6 +222,7 @@ api.post("/client-logs", requireAuth, async (c) => {
   const userAgent = c.req.header("user-agent") ?? null;
 
   await db.insert(userFlowLogs).values({
+    id: generateId("log"),
     orgId,
     userId,
     level: parsed.data.level,

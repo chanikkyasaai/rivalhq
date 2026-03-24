@@ -17,7 +17,10 @@ export type DataSource =
   | "reddit"
   | "producthunt"
   | "crunchbase"
-  | "linkedin_company";
+  | "linkedin_company"
+  | "features"
+  | "customers"
+  | "integrations";
 
 // ── User / Auth ───────────────────────────────────────────────
 
@@ -98,6 +101,9 @@ export interface UrlMap {
   crunchbase_url: string | null;
   linkedin_url: string | null;
   twitter_url: string | null;
+  features_url: string | null;
+  customers_url: string | null;
+  integrations_url: string | null;
   discovered_at: string;
 }
 
@@ -108,7 +114,7 @@ export type DataBlockConfidence = "high" | "medium" | "low";
 export type CompletenessTier = "sufficient" | "partial" | "insufficient";
 
 export interface DataBlock {
-  source: DataSource;
+  source: DataSource | string;
   status: DataBlockStatus;
   confidence: DataBlockConfidence;
   items_found: number;
@@ -126,6 +132,7 @@ export interface Competitor {
   base_url: string;
   sources: DataSource[];
   is_active: boolean;
+  is_own_company: boolean;
   created_at: string;
   url_map?: UrlMap;
   company_type?: CompanyType;
@@ -288,6 +295,29 @@ export interface LinkedInCompanyData {
   recent_activity_themes: string[];
 }
 
+export interface FeaturesData {
+  key_features: string[];
+  positioning_angles: string[];
+  target_segments: string[];
+  differentiators: string[];
+  missing_features: string[];
+}
+
+export interface CustomersData {
+  industries: string[];
+  company_sizes: string[];
+  notable_customers: string[];
+  use_cases: string[];
+  quoted_outcomes: string[];
+}
+
+export interface IntegrationsData {
+  total_integrations: number | null;
+  categories: string[];
+  key_integrations: string[];
+  has_native_integrations: boolean;
+}
+
 export interface ExtractedIntelligence {
   competitor_id: string;
   competitor_name: string;
@@ -302,6 +332,9 @@ export interface ExtractedIntelligence {
   producthunt?: ProductHuntData;
   crunchbase?: CrunchbaseData;
   linkedin_company?: LinkedInCompanyData;
+  features?: FeaturesData;
+  customers_data?: CustomersData;
+  integrations?: IntegrationsData;
   extracted_at: string;
 }
 
@@ -316,7 +349,11 @@ export type SignalType =
   | "enterprise_push"
   | "funding_signal"
   | "competitor_weakness"
-  | "your_opportunity";
+  | "your_opportunity"
+  | "technology_bet"
+  | "channel_shift"
+  | "partnership_signal"
+  | "brand_repositioning";
 
 export type SignalSeverity = "critical" | "high" | "medium" | "low";
 
@@ -336,6 +373,8 @@ export interface BattleCard {
   how_you_win: string[];
   proof_points: string[];
   watch_out_for: string[];
+  deal_killers?: string[];
+  ideal_target_accounts?: string[];
 }
 
 // ── Change Detection ──────────────────────────────────────────

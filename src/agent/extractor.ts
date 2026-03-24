@@ -130,6 +130,38 @@ Return as JSON:
   "recent_activity_themes": string[]
 }
 Extract up to 5 recent posts. recent_activity_themes describes what they post about (e.g., "product launches", "hiring", "customer wins").`,
+
+  features: `Navigate to this product features, solutions, or capabilities page and extract competitive intelligence.
+Return ONLY this JSON:
+{
+  "key_features": string[],
+  "positioning_angles": string[],
+  "target_segments": string[],
+  "differentiators": string[],
+  "missing_features": string[]
+}
+key_features: all major product capabilities listed. positioning_angles: HOW they describe/frame their product. target_segments: which customer types/sizes/industries they emphasize. differentiators: what they claim makes them unique. missing_features: capabilities their competitors commonly have that appear absent from this page.`,
+
+  customers: `Navigate to this customers, case studies, or social proof page and extract who uses this product.
+Return ONLY this JSON:
+{
+  "industries": string[],
+  "company_sizes": string[],
+  "notable_customers": string[],
+  "use_cases": string[],
+  "quoted_outcomes": string[]
+}
+industries: all industry verticals represented. company_sizes: SMB/mid-market/enterprise signals. notable_customers: recognizable brand names. use_cases: specific problems solved (from case study titles/summaries). quoted_outcomes: specific ROI/metric claims from testimonials.`,
+
+  integrations: `Navigate to this integrations, marketplace, or apps page and extract ecosystem data.
+Return ONLY this JSON:
+{
+  "total_integrations": number|null,
+  "categories": string[],
+  "key_integrations": string[],
+  "has_native_integrations": boolean
+}
+total_integrations: count shown on page or estimate. categories: integration types (CRM, Analytics, Payments, etc.). key_integrations: major platform names (Salesforce, HubSpot, Slack, etc.). has_native_integrations: true if they have built-in/native integrations vs only Zapier/webhook.`,
 };
 
 // Browser profile to use per source
@@ -147,6 +179,9 @@ export const BROWSER_PROFILE: Record<string, "lite" | "stealth"> = {
   producthunt: "stealth",
   crunchbase: "stealth",
   linkedin_company: "stealth",
+  features: "lite",
+  customers: "lite",
+  integrations: "lite",
 };
 
 export function buildGoal(source: DataSource): string {
@@ -207,6 +242,13 @@ export function getSourceUrl(baseUrl: string, source: DataSource, companyName: s
 
     case "linkedin_company":
       return `https://www.linkedin.com/company/${encodedName.toLowerCase().replace(/%20/g, "-")}`;
+
+    case "features":
+      return `${baseUrl}/features`;
+    case "customers":
+      return `${baseUrl}/customers`;
+    case "integrations":
+      return `${baseUrl}/integrations`;
 
     default:
       return baseUrl;

@@ -10,11 +10,13 @@ import { api } from "./api/routes.js";
 import { orgApi } from "./api/org.js";
 import { adminApi } from "./api/admin.js";
 import { auth } from "./auth/index.js";
+import { setDemoOrg } from "./auth/middleware.js";
 import { startWorker } from "./queue/worker.js";
 import { startScheduler } from "./queue/scheduler.js";
 import { config, IS_DEV } from "./config/index.js";
 import { logger } from "./utils/logger.js";
 import { rateLimit } from "./utils/rateLimit.js";
+import { bootstrapDemoData } from "./storage/index.js";
 import {
   DEMO_COMPANY,
   DEMO_COMPETITORS,
@@ -203,29 +205,44 @@ app.onError((err, c) => {
   );
 });
 
-// ── Start ─────────────────────────────────────────────────────
+// ── Bootstrap + Start ─────────────────────────────────────────
 
-// Start background services
-const worker = startWorker();
-const scheduler = startScheduler();
+async function main() {
+  // Bootstrap demo org (creates SQLite DB tables + default user/org)
+  try {
+    const { orgId, userId } = await bootstrapDemoData();
+    setDemoOrg(orgId, userId);
+    logger.info("Demo org ready", { orgId, userId });
+  } catch (err) {
+    logger.error("Failed to bootstrap demo org", { error: String(err) });
+    // Continue anyway — auth will fall back to session-based
+  }
 
-// Graceful shutdown
-async function shutdown(signal: string) {
-  logger.info(`${signal} received — shutting down gracefully...`);
-  await worker.close();
-  scheduler.stop();
-  process.exit(0);
+  // Start background worker (registers in-memory job handler)
+  startWorker();
+
+  // Start scheduler (cron-based scan scheduling)
+  const scheduler = startScheduler();
+
+  // Graceful shutdown
+  async function shutdown(signal: string) {
+    logger.info(`${signal} received — shutting down gracefully...`);
+    scheduler.stop();
+    process.exit(0);
+  }
+
+  process.on("SIGTERM", () => void shutdown("SIGTERM"));
+  process.on("SIGINT", () => void shutdown("SIGINT"));
+
+  serve({ fetch: app.fetch, port: config.PORT }, (info) => {
+    logger.info("RivalHQ server started", {
+      url: `http://localhost:${info.port}`,
+      mode: config.NODE_ENV,
+      api: `http://localhost:${info.port}/api/health`,
+      warroom: `http://localhost:${info.port}/`,
+      landing: `http://localhost:${info.port}/landing`,
+    });
+  });
 }
 
-process.on("SIGTERM", () => void shutdown("SIGTERM"));
-process.on("SIGINT", () => void shutdown("SIGINT"));
-
-serve({ fetch: app.fetch, port: config.PORT }, (info) => {
-  logger.info("RivalHQ server started", {
-    url: `http://localhost:${info.port}`,
-    mode: config.NODE_ENV,
-    api: `http://localhost:${info.port}/api/health`,
-    warroom: `http://localhost:${info.port}/`,
-    landing: `http://localhost:${info.port}/landing`,
-  });
-});
+void main();
