@@ -1,9 +1,9 @@
 import { config } from "../config/index.js";
 import { logger } from "../utils/logger.js";
 
-// Groq free tier — llama-3.3-70b-versatile
-// 14,400 req/day free, OpenAI-compatible API
-export const CLAUDE_BALANCED_MODEL = "llama-3.3-70b-versatile";
+// AICredits.in — Claude 3.5 Haiku via Indian gateway (UPI-friendly)
+// OpenAI-compatible endpoint, no daily token cap
+export const CLAUDE_BALANCED_MODEL = "anthropic/claude-3.5-haiku";
 
 interface ClaudeCompletionInput {
   system: string;
@@ -13,20 +13,21 @@ interface ClaudeCompletionInput {
   temperature?: number;
 }
 
-interface GroqResponse {
+interface AICreditsResponse {
   choices?: Array<{ message?: { content?: string } }>;
   error?: { message?: string; code?: string | number };
 }
 
 export async function callClaudeCompletion(input: ClaudeCompletionInput): Promise<string | null> {
-  const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+  const model = input.model ?? CLAUDE_BALANCED_MODEL;
+  const response = await fetch("https://api.aicredits.in/v1/chat/completions", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "Authorization": `Bearer ${config.GROQ_API_KEY}`,
+      "Authorization": `Bearer ${config.AICREDITS_API_KEY}`,
     },
     body: JSON.stringify({
-      model: input.model ?? CLAUDE_BALANCED_MODEL,
+      model,
       max_tokens: input.maxTokens,
       temperature: input.temperature ?? 0.2,
       messages: [
@@ -36,17 +37,17 @@ export async function callClaudeCompletion(input: ClaudeCompletionInput): Promis
     }),
   });
 
-  const json = (await response.json().catch(() => ({}))) as GroqResponse;
+  const json = (await response.json().catch(() => ({}))) as AICreditsResponse;
 
   if (!response.ok) {
     const msg = json?.error?.message ?? `HTTP ${response.status}`;
-    logger.error("Groq API error", { status: response.status, message: msg, model: input.model ?? CLAUDE_BALANCED_MODEL });
-    throw new Error(`Groq ${response.status}: ${msg}`);
+    logger.error("AICredits API error", { status: response.status, message: msg, model });
+    throw new Error(`AICredits ${response.status}: ${msg}`);
   }
 
   const text = json.choices?.[0]?.message?.content;
   if (!text) {
-    logger.warn("Groq returned empty content", { model: input.model ?? CLAUDE_BALANCED_MODEL });
+    logger.warn("AICredits returned empty content", { model });
     return null;
   }
   return text;

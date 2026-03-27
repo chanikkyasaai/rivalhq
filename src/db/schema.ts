@@ -87,6 +87,8 @@ export const userCompanies = sqliteTable("user_companies", {
   emailDigestEnabled: integer("email_digest_enabled", { mode: "boolean" }).default(false),
   emailDigestFrequency: text("email_digest_frequency").default("weekly"),
   emailDigestLastSentAt: text("email_digest_last_sent_at"),
+  slackWebhookUrl: text("slack_webhook_url"),
+  slackAlertsEnabled: integer("slack_alerts_enabled", { mode: "boolean" }).default(false),
   geography: text("geography").default("global"),
   geographyLocation: text("geography_location"),
 });
@@ -150,7 +152,7 @@ export const knowledgeEntries = sqliteTable("knowledge_entries", {
   scanId: text("scan_id"),
   title: text("title").notNull(),
   body: text("body").notNull(),
-  entryType: text("entry_type", { enum: ["insight", "pattern", "opportunity", "risk"] }).notNull(),
+  entryType: text("entry_type", { enum: ["insight", "pattern", "opportunity", "risk", "deal_note"] }).notNull(),
   tags: text("tags", { mode: "json" }).$type<string[]>().notNull().default([]),
   createdAt: text("created_at").notNull().default(now),
 });

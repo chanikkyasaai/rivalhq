@@ -146,6 +146,39 @@ app.get("/api/demo/competitors/:id/knowledge", (c) => {
   return c.json({ entries: [] });
 });
 
+// Demo CI chat — uses real Claude with demo seed data context
+app.post("/api/demo/ci-chat", async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  const question = (body as { question?: string }).question;
+  if (!question || typeof question !== "string") {
+    return c.json({ ok: false, answer: "Question required.", sources: [] }, 400);
+  }
+  try {
+    const { answerCIQuestion } = await import("./agent/ciChat.js");
+    const { DEMO_COMPANY, DEMO_COMPETITORS, DEMO_SCAN_RESULTS } = await import("./demo/seed.js");
+    const result = await answerCIQuestion(question, {
+      competitors: DEMO_COMPETITORS.map((comp) => ({
+        competitor: {
+          id: comp.id,
+          org_id: "demo",
+          company_name: comp.company_name,
+          base_url: comp.base_url,
+          sources: comp.sources as import("./types/index.js").DataSource[],
+          is_active: true,
+          is_own_company: false,
+          created_at: new Date().toISOString(),
+        },
+        latestAnalysis: DEMO_SCAN_RESULTS[comp.id] ?? null,
+        knowledgeEntries: comp.id === "demo-rippling" ? DEMO_RIPPLING_KNOWLEDGE : [],
+      })),
+      userCompany: { ...DEMO_COMPANY, org_id: "demo" },
+    });
+    return c.json(result);
+  } catch (err) {
+    return c.json({ ok: false, answer: "Demo chat error.", sources: [] }, 500);
+  }
+});
+
 // Demo scan stream — simulates live SSE with pre-recorded logs
 app.get("/api/demo/scan/:id/stream", (c) => {
   return new Response(

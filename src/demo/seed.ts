@@ -4,6 +4,8 @@
 // ─────────────────────────────────────────────────────────────
 
 import type { CompetitorAnalysis, LandscapeAssessment, MarketAnalysis, DepartmentBriefs, SelfAnalysis, KnowledgeEntry } from "../types/index.js";
+import type { TrendSignal } from "../agent/trendAnalyzer.js";
+import type { PositioningMatrix } from "../agent/icpPositioning.js";
 
 // ── Mirror Intelligence (Self-Analysis) ───────────────────────
 // Populated after "Analyze My Company" runs.
@@ -300,6 +302,81 @@ const RIPPLING_RESULT: CompetitorAnalysis = {
     },
     generated_at: "2025-03-07T11:30:00Z",
   } satisfies DepartmentBriefs,
+  positioning_matrix: {
+    competitor_id: "demo-rippling",
+    competitor_name: "Rippling",
+    win_conditions: [
+      {
+        segment: "10-50 seat SaaS startups with Stripe/Notion/Linear stack, seed to Series A",
+        reason: "Rippling's 2-week onboarding and enterprise complexity is overkill. NimbleHR deploys in 2 days with zero training required.",
+        proof_point: "We get you running in 2 days — Rippling averages 2 weeks just for the kickoff call. If you need payroll live before your next pay cycle, we're the only option.",
+        confidence: "high",
+      },
+      {
+        segment: "Companies switching from Gusto due to billing errors, 20-100 employees",
+        reason: "Gusto refugees are actively looking. We're the 'Gusto but better support' answer with comparable pricing.",
+        proof_point: "We've onboarded 40+ companies this quarter who came from Gusto. Our payroll accuracy SLA is 99.9% — we put it in the contract.",
+        confidence: "high",
+      },
+      {
+        segment: "Non-technical founders who need HR done without an HR team",
+        reason: "Rippling requires a certified admin for setup. NimbleHR is self-serve by design.",
+        proof_point: "You don't need to hire an HR ops person to use us. Rippling recommends a full-time admin for their platform.",
+        confidence: "medium",
+      },
+    ],
+    loss_conditions: [
+      {
+        segment: "Companies >200 employees requiring SCIM/SSO, SOC 2, or HIPAA compliance",
+        reason: "We don't have SSO, SCIM, or compliance certifications. IT/security will block us at 200+ seats.",
+        risk_level: "high",
+        mitigation: "Qualify hard on IT security requirements in discovery. If SSO is required, disengage early — don't waste 3 weeks of sales cycle.",
+      },
+      {
+        segment: "Companies with employees in Canada, UK, or EU needing multi-country payroll",
+        reason: "We're US-only payroll. Rippling handles 50+ countries. This is a hard product gap.",
+        risk_level: "high",
+        mitigation: "Ask 'where are your employees located?' in the first call. If international, refer to a partner and exit gracefully — it builds trust for the domestic split.",
+      },
+      {
+        segment: "CFO-led evaluations at 150+ seat companies prioritizing Slack Workflow Automator integration",
+        reason: "Rippling's native Slack/Teams identity sync is a real differentiator for ops-heavy companies. We require a Zapier workaround.",
+        risk_level: "medium",
+        mitigation: "Lead with support quality and onboarding speed. Slack integration is on our roadmap — offer beta access commitment to close.",
+      },
+    ],
+    positioning_summary: "NimbleHR wins consistently against Rippling in 10-100 seat startups on US payroll who need to be operational in days, not weeks — especially companies migrating from Gusto. We lose definitively when SSO, SCIM, multi-country payroll, or compliance certifications are hard requirements.",
+    generated_at: "2025-03-07T11:30:00Z",
+  } satisfies PositioningMatrix,
+  trend_signals: [
+    {
+      type: "pricing_pattern",
+      title: "Pricing changed 3× in the last 4 scans",
+      description: "Rippling has modified their pricing in 3 of the last 4 scan cycles. Repeated pricing changes signal an active GTM strategy test — testing price elasticity across segments. Expect a major pricing restructure targeting SMB by Q3.",
+      evidence: ["Scan 1: tier_added — Rippling Essentials at $8/mo", "Scan 2: price_changed — Platform $8 → $10/mo", "Scan 3: tier_added — Rippling Flex at $16/mo"],
+      scan_count: 4,
+      confidence: "high",
+      severity: "critical",
+    } satisfies TrendSignal,
+    {
+      type: "hiring_acceleration",
+      title: "Sustained hiring acceleration: +89 roles over 3 scans",
+      description: "Rippling has consistently added headcount across the last 3 scan cycles. This sustained hiring pattern signals an active investment phase. Expect product or market expansion — particularly in AI-assisted HR and enterprise sales — within 2 quarters.",
+      evidence: ["Scan 1: +18 roles (Engineering-heavy)", "Scan 2: +29 roles (ML/AI focus)", "Scan 3: +42 roles (ML/AI + Enterprise Sales)"],
+      scan_count: 3,
+      confidence: "high",
+      severity: "high",
+    } satisfies TrendSignal,
+    {
+      type: "signal_escalation",
+      title: "Recurring enterprise_push: 3 scans showing this signal",
+      description: "The \"Enterprise Push\" signal has appeared in 3 consecutive scan cycles for Rippling. This is no longer a one-time observation — it is an established strategic direction. NimbleHR's enterprise readiness (SSO, SCIM, compliance) must be addressed urgently.",
+      evidence: ["Current: \"Enterprise Solutions Engineer roles up 60%\"", "Also flagged in 2 previous scan(s)"],
+      scan_count: 3,
+      confidence: "high",
+      severity: "critical",
+    } satisfies TrendSignal,
+  ],
 };
 
 const GUSTO_RESULT: CompetitorAnalysis = {

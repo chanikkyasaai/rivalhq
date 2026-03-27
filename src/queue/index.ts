@@ -16,7 +16,7 @@ type JobHandler = (data: ScanJobData) => Promise<void>;
 let _handler: JobHandler | null = null;
 const _queue: ScanJobData[] = [];
 let _running = 0;
-const MAX_CONCURRENCY = 3;
+const MAX_CONCURRENCY = 1; // Sequential to avoid Groq TPM rate limits on free tier
 
 export function registerJobHandler(handler: JobHandler) {
   _handler = handler;

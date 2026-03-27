@@ -1,0 +1,30 @@
+
+> rivalhq@3.0.0 dev
+> tsx watch src/server.ts
+
+[36m[INFO][0m 2026-03-27T20:04:12.774Z SQLite database opened {"path":"C:\\Users\\Hp\\Downloads\\webstalker-project\\webstalker\\rivalhq.db"}
+[36m[INFO][0m 2026-03-27T20:04:12.808Z Demo org ready {"orgId":"org_mn4tynrc_24f6be03","userId":"demo-user-001"}
+[36m[INFO][0m 2026-03-27T20:04:12.808Z Scan worker started (in-memory queue, concurrency: 3)
+[36m[INFO][0m 2026-03-27T20:04:12.810Z Scan scheduler started (every 5 minutes)
+[36m[INFO][0m 2026-03-27T20:04:12.810Z Email digest scheduler started (hourly check)
+node:events:486
+      throw er; // Unhandled 'error' event
+      ^
+
+Error: listen EADDRINUSE: address already in use :::3000
+    at Server.setupListenHandle [as _listen2] (node:net:1940:16)
+    at listenInCluster (node:net:1997:12)
+    at Server.listen (node:net:2102:7)
+    at serve (file:///C:/Users/Hp/Downloads/webstalker-project/webstalker/node_modules/@hono/node-server/dist/index.mjs:581:10)
+    at main (C:\Users\Hp\Downloads\webstalker-project\webstalker\src\server.ts:270:3)
+Emitted 'error' event on Server instance at:
+    at emitErrorNT (node:net:1976:8)
+    at process.processTicksAndRejections (node:internal/process/task_queues:89:21) {
+  code: 'EADDRINUSE',
+  errno: -4091,
+  syscall: 'listen',
+  address: '::',
+  port: 3000
+}
+
+Node.js v24.12.0

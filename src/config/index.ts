@@ -11,6 +11,8 @@ loadEnv();
 const EnvSchema = z.object({
   TINYFISH_API_KEY: z.string().optional().default(""),
   GROQ_API_KEY: z.string().optional().default(""),
+  GEMINI_API_KEY: z.string().optional().default(""),
+  AICREDITS_API_KEY: z.string().optional().default(""),
   OPENROUTER_API_KEY: z.string().optional(),
   ANTHROPIC_API_KEY: z.string().optional(),
   DATABASE_URL: z.string().optional().default(""),
@@ -29,6 +31,8 @@ const EnvSchema = z.object({
   // Optional: Email digest (Resend)
   RESEND_API_KEY: z.string().optional(),
   RESEND_FROM_EMAIL: z.string().optional(),
+  // Optional: Slack integration
+  SLACK_WEBHOOK_URL: z.string().optional(),
   // Demo mode — bypasses auth, uses SQLite, no Redis
   DEMO_MODE: z.string().optional().default("true"),
   // SQLite DB path
@@ -66,7 +70,7 @@ export const TINYFISH_HEADERS = {
 
 // Timeouts
 export const TIMEOUTS = {
-  AGENT_MS: 120_000,     // 2 min per TinyFish call
+  AGENT_MS: 120_000,     // 2 min per TinyFish call (enough for complex SPAs)
   SYNTHESIS_MS: 60_000,  // 1 min for Claude synthesis
-  TOTAL_SCAN_MS: 600_000, // 10 min per full scan
+  TOTAL_SCAN_MS: 900_000, // 15 min per full scan
 } as const;

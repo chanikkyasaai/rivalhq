@@ -25,7 +25,7 @@ const MODEL = CLAUDE_BALANCED_MODEL;
 export interface KBEntry {
   title: string;
   body: string;
-  entry_type: "insight" | "pattern" | "opportunity" | "risk";
+  entry_type: "insight" | "pattern" | "opportunity" | "risk" | "deal_note";
   tags: string[];
 }
 

@@ -5,28 +5,27 @@
 import type { DataSource } from "../types/index.js";
 
 export const GOALS: Record<string, string> = {
-  pricing: `Navigate to this page and extract ALL pricing information.
-Return as JSON with this exact structure:
+  pricing: `Navigate to this pricing page and extract the plan names and prices EXACTLY as shown.
+DO NOT interact with any sliders, toggles, or team-size inputs — just read what is visible on first load.
+Return JSON:
 {
-  "tiers": [{ "name": string, "price_monthly": number|null, "price_annual": number|null,
-              "currency": "USD", "is_custom": boolean, "features": string[] }],
+  "tiers": [{ "name": string, "price": number|null, "currency": "USD", "billing_period": "monthly"|"annual"|"per-seat", "features": string[] }],
   "has_free_tier": boolean,
-  "trial_days": number|null,
-  "pricing_model": "per_seat"|"usage"|"flat"|"tiered"|"unknown"
+  "has_free_trial": boolean,
+  "pricing_model": "per-seat"|"usage"|"flat"|"freemium"|"contact"
 }
-If price is "Contact us" or "Custom", set is_custom: true and price_monthly: null.
-Extract ALL visible feature bullet points for each tier.`,
+If price says "Contact us" or "Custom", set price: null. Include ALL tiers visible. Stop after extracting — do not navigate away.`,
 
-  jobs: `Navigate to this careers or jobs page and extract ALL open positions.
-Return as JSON:
+  jobs: `Navigate to this careers page and extract job posting data visible on the current page.
+DO NOT paginate through all jobs — just extract what's visible and any total count shown.
+Return JSON:
 {
   "total_open_roles": number,
-  "department_breakdown": { "Engineering": 12, "Sales": 8 },
-  "notable_roles": ["VP of AI", "Head of Enterprise Sales"],
-  "is_actively_hiring": boolean
+  "is_actively_hiring": boolean,
+  "hiring_areas": ["Engineering", "Sales", "ML/AI", "Product"],
+  "notable_roles": ["string"]
 }
-If multiple pages exist, note the total count shown on the page.
-Classify roles into: Engineering, ML/AI, Sales, Marketing, Product, CustomerSuccess, Finance, HR, Other`,
+If a total job count is displayed anywhere on the page, use that number. If no count is shown, count visible listings. Stop after first page — do not navigate further.`,
 
   changelog: `Navigate to this changelog or releases page and extract recent updates.
 Return as JSON:

@@ -74,6 +74,9 @@ export interface UserCompany {
   email_digest_enabled?: boolean;
   email_digest_frequency?: "daily" | "weekly";
   email_digest_last_sent_at?: string;
+  // Slack integration
+  slack_webhook_url?: string;
+  slack_alerts_enabled?: boolean;
   // Geography
   geography?: string;
   geography_location?: string;
@@ -335,6 +338,8 @@ export interface ExtractedIntelligence {
   features?: FeaturesData;
   customers_data?: CustomersData;
   integrations?: IntegrationsData;
+  // Raw page text fallback — populated when TinyFish fails and static fetch is used
+  raw_pages?: Array<{ source: string; url: string; text: string }>;
   extracted_at: string;
 }
 
@@ -422,7 +427,7 @@ export interface KnowledgeEntry {
   scan_id: string | null;
   title: string;
   body: string;
-  entry_type: "insight" | "pattern" | "opportunity" | "risk";
+  entry_type: "insight" | "pattern" | "opportunity" | "risk" | "deal_note";
   tags: string[];
   created_at: string;
 }
@@ -452,6 +457,9 @@ export interface CompetitorAnalysis {
   synthesis_failed?: boolean;
   synthesis_error?: string;
   synthesis_attempts?: number;
+  // Trend signals — patterns detected across multiple scans
+  trend_signals?: import("../agent/trendAnalyzer.js").TrendSignal[];
+  positioning_matrix?: import("../agent/icpPositioning.js").PositioningMatrix;
 }
 
 // ── Department Briefs ─────────────────────────────────────────

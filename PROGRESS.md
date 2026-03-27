@@ -858,3 +858,239 @@ public/
 **Next priorities:**
 7. Routes builder — Slack, Salesforce, Confluence delivery connectors.
 8. Scheduled scans improvement — smarter scheduling based on change velocity (scan fast-moving competitors more often).
+
+---
+
+## Part 12: Intelligence-First Architecture (v4.0)
+
+### Phase 1a — Job Posting Intelligence ✅
+
+Hiring data was being collected but never analyzed for *what it means*. Added an inference block in `src/agent/synthesis.ts` that reads role patterns and translates them into product strategy signals before calling Claude.
+
+Pattern detection:
+- `/ml|machine learning|ai engineer|llm|nlp/` → "AI/ML product investment"  
+- `/enterprise|solutions engineer|account executive|enterprise sales/` → "Enterprise GTM expansion"
+- `/compliance|security|soc2|iso|gdpr/` → "Compliance/security product push"
+- `/mobile|ios|android|react native/` → "Mobile product investment"
+- `/devrel|developer advocate|api/` → "Developer/API ecosystem build-out"
+- Engineering-heavy vs sales-heavy ratio → GTM motion inference
+
+These signals are injected into the Claude prompt as a `HIRING INTELLIGENCE (inferred product bets)` block, grounding synthesis in actual role data.
+
+### Phase 1b — Trend Detection ✅
+
+Single-scan intelligence is noise. A pricing change means nothing. Three pricing changes in a row means a GTM experiment. Built cross-scan pattern detection.
+
+**New file: `src/agent/trendAnalyzer.ts`**
+
+`analyzeTrends(current, previousScans[]) → TrendSignal[]`
+
+Five pattern types detected:
+
+| Pattern | Trigger | Severity |
+|---|---|---|
+| `pricing_pattern` | ≥2 previous scans with pricing changes | critical/high |
+| `hiring_acceleration` | ≥2 scans with positive hiring delta | high/medium |
+| `sentiment_decline` | ≥2 scans with negative review delta | high/medium |
+| `signal_escalation` | Same signal type across ≥2 previous scans | critical/high |
+| `product_velocity_change` | Product acceleration signal appears for first time after stable scans | high |
+
+**Wire-in: `src/queue/worker.ts`**
+
+After diff computation, before `setScanResult()`:
+1. Load previous 3 completed scans for this competitor via `getPreviousNCompletedScans()`
+2. Extract `result` from each, filter nulls
+3. Call `analyzeTrends(result, prevAnalyses)`
+4. Store `result.trend_signals` — persisted with scan result in DB
+
+**New storage function: `getPreviousNCompletedScans(competitorId, orgId, excludeId, n)`**
+
+**Type: `trend_signals?: TrendSignal[]` on `CompetitorAnalysis`**
+
+**Frontend:**
+- `renderTrendSignals()` — "Pattern Intelligence" box shown above knowledge trail in Intelligence tab
+- Severity color-coding: critical=red, high=amber, medium=indigo
+- Each signal shows: title, description, type tag, confidence, scan count
+- Demo data: 3 trend signals on Rippling (pricing_pattern critical, hiring_acceleration high, signal_escalation critical)
+
+### Phase 1d — Ask Your CI (RAG Chat) ✅
+
+Built a floating chat interface that answers competitive intelligence questions using *only* the org's own scan data.
+
+**New file: `src/agent/ciChat.ts`**
+
+`answerCIQuestion(question, ChatContext) → CIChatResponse`
+
+Context built from: all competitors' latest analyses + knowledge entries + self-analysis. Claude is instructed to answer exclusively from provided data (no hallucination). Temperature 0.1 for grounded factual answers.
+
+**New storage function:** `getCIChatContext(orgId)` — loads all competitors with latest scans + knowledge entries in one call.
+
+**API:** `POST /api/ci-chat` + `POST /api/demo/ci-chat`
+
+**Frontend:** Floating "Ask CI" button (bottom-right, acid green), expandable chat panel with suggestion chips, message history, animated loading indicator.
+
+---
+
+## Current State: v4.0 (Intelligence-First Phase 1 — in progress)
+
+**Completed:**
+1. ✅ Dynamic URL discovery + completeness validation (v3.3)
+2. ✅ Change detection / diff engine (v3.4)
+3. ✅ Cross-competitor synthesis (v3.5)
+4. ✅ Department knowledge base + intelligence framing (v3.6)
+5. ✅ Mirror Intelligence + persistent knowledge base (v3.7)
+6. ✅ Email digest — daily/weekly delivery of change reports (v3.8)
+7. ✅ Job posting intelligence — hiring → product bet inference
+8. ✅ Trend detection — cross-scan pattern engine
+9. ✅ Ask Your CI — RAG chat over org's intelligence
+
+**In progress:**
+- Phase 1c: Signal ranking engine — score + surface top 3, kill noise
+- Phase 1e: Synthesis prompt overhaul — deal-specific, org-context-aware
+
+---
+
+## Part 13: Intelligence Delivery + Field Loop (v4.0 continued)
+
+### Phase 1c — Signal Ranking Engine ✅
+
+Signals were displayed in the order Claude returned them — no prioritization. Built a pure scoring function that ranks signals by business impact.
+
+**New file: `src/agent/signalRanker.ts`**
+
+`rankSignals(signals[], topN?) → RankedSignal[]`
+
+Scoring model:
+- `SEVERITY_BASE`: critical=100, high=70, medium=40, low=15
+- × relevance multiplier: `relevant_to_you` = 1.5×
+- + `TYPE_URGENCY` bonus per signal type (pricing_change=+20, enterprise_push=+18, funding_signal=+16, etc.)
+- + evidence quality bonus (up to +12 for 4+ evidence items)
+- + action quality bonus (+5 if recommended_action > 20 chars)
+
+Signals sorted descending by score. Top 3 marked `is_top_signal: true`.
+
+**Frontend:**
+- `rankSignals()` client-side pure function mirrors server scoring
+- Signals render in ranked order
+- `#1` signal gets `TOP PRIORITY` green badge
+- `#2-3` get `#N` position badge
+- Top signal cards get subtle acid-green outline
+- Overview card shows ranked #1 signal with `TOP` badge
+
+### Phase 1e — Synthesis Prompt Overhaul ✅
+
+Rebuilt the synthesis system prompt from "generic analyst" to "embedded GTM strategist with direct org context."
+
+Key changes:
+- Output quality bar with explicit good/bad examples baked in
+- Severity definitions anchored to business time horizon (critical = respond this week)
+- Battle card entries must be "verbatim-usable in a live sales call"
+- recommended_action must reference MY company's specific product or gap
+- Signals threatening active pipeline get severity bumped one level
+- summary: opens with market posture → #1 pipeline threat → single best counter-move
+
+### Phase 2a — Slack Integration ✅
+
+**New file: `src/integrations/slack.ts`**
+
+`sendCriticalSignalAlert(analysis, signals[], webhookOverride?)` — sends Block Kit formatted alert with:
+- Color-coded attachment (red=critical, amber=high)
+- Signal title + description
+- 2 evidence bullets
+- Recommended action
+- Context footer (competitor + date + signal count)
+
+`sendSlackDigestSummary(orgName, entries[])` — weekly/daily digest summary.
+
+**Config:** `SLACK_WEBHOOK_URL` in `.env` (global). Per-org webhook URL stored on `user_companies.slack_webhook_url` — takes precedence over global env.
+
+**Settings UI:** New "Slack Integration" section in Settings tab with:
+- Webhook URL input
+- "Alert on Critical/High Signals" toggle
+- Save button
+
+**Worker integration:** After scan completes, if org has Slack alerts enabled AND critical/high signals exist → fire alert immediately.
+
+### Phase 2c — ICP Positioning Matrix ✅
+
+**New file: `src/agent/icpPositioning.ts`**
+
+`generatePositioningMatrix(analysis, company) → PositioningMatrix`
+
+Produces per-competitor win/loss map:
+- `win_conditions[]`: segment + reason + verbatim proof point + confidence
+- `loss_conditions[]`: segment + reason + risk level + rep mitigation action
+- `positioning_summary`: 2-sentence executive framing
+
+**Worker:** `refreshPositioningMatrix()` fire-and-forget after scan. `POST /scans/:id/positioning` for manual generation.
+
+**Frontend:** "ICP" tab (acid green) on competitor detail. Two-column grid: Win vs Avoid. Each card shows segment (bold), reason, proof quote (acid styled), confidence/risk badge. Empty state with "Generate ICP Matrix" button.
+
+**Demo data:** Detailed Rippling positioning matrix with 3 win conditions + 3 loss conditions (SSO gap, international payroll, Slack integration).
+
+### Phase 3b — Win/Loss Synthesis ✅
+
+Closes the field intelligence loop: reps paste deal notes → Claude extracts CI → knowledge base updated.
+
+**New file: `src/agent/winLoss.ts`**
+
+`analyzeWinLoss(notes, companyName, competitorNames[]) → WinLossAnalysis`
+
+Extracts:
+- `WinLossSignal[]`: competitor, outcome, reason, quotes, strengths/weaknesses cited, intelligence tags
+- `summary`: what happened + one change that could flip similar deals
+- `knowledge_entries[]`: durable KB entries written back to database as `deal_note` type
+
+**Schema:** Added `"deal_note"` to `knowledgeEntries.entryType` enum + `KBEntry.entry_type` + `KnowledgeEntry.entry_type` in types.
+
+**API:** `POST /api/win-loss` — validates notes, calls Claude, persists KB entries to matched competitors.
+
+**Frontend:** "Win/Loss" FAB button (purple gradient, right of CI chat button). Expandable panel with text area + submit. Results show outcome-colored signal cards with key quotes + gap callouts + green "N ENTRIES ADDED TO KNOWLEDGE BASE" confirmation.
+
+### File Map (v4.0 additions)
+
+```
+src/
+  agent/
+    signalRanker.ts     ← NEW: Pure scoring + ranking of StrategicSignal[]
+    icpPositioning.ts   ← NEW: Claude → PositioningMatrix (win/loss per competitor)
+    winLoss.ts          ← NEW: Claude → CI extraction from deal notes
+    trendAnalyzer.ts    ← NEW: Cross-scan pattern detection (5 pattern types)
+    synthesis.ts        ← UPDATED: Overhauled system prompt + rules block
+    knowledgeExtractor.ts ← UPDATED: Added "deal_note" entry_type
+  integrations/
+    slack.ts            ← NEW: Slack webhook alerts (Block Kit)
+  queue/
+    worker.ts           ← UPDATED: trend analysis + ICP matrix + Slack alert wiring
+  api/
+    routes.ts           ← UPDATED: POST /scans/:id/positioning
+    org.ts              ← UPDATED: POST /win-loss; Slack fields in UpdateCompanySchema
+  db/
+    schema.ts           ← UPDATED: slack_webhook_url, slack_alerts_enabled on userCompanies
+                                   "deal_note" added to knowledgeEntries.entryType enum
+  types/
+    index.ts            ← UPDATED: UserCompany.slack_*; KnowledgeEntry.deal_note;
+                                   CompetitorAnalysis.trend_signals + positioning_matrix
+  storage/
+    index.ts            ← UPDATED: rowToUserCompany + updateUserCompany for Slack fields;
+                                   getPreviousNCompletedScans() new function
+  demo/
+    seed.ts             ← UPDATED: trend_signals + positioning_matrix on RIPPLING_RESULT
+public/
+  index.html            ← UPDATED: signal ranking CSS + JS; trend signals panel;
+                                   ICP tab + renderPositioningMatrix; Win/Loss FAB + panel
+```
+
+---
+
+## Current State: v4.0 Phase 1+2+3 Complete
+
+**All features implemented:**
+1. ✅ Job posting intelligence — hiring → product strategy inference
+2. ✅ Trend detection — 5 cross-scan pattern types, UI in Intelligence tab
+3. ✅ Ask Your CI — RAG chat, grounded in org's own scan data
+4. ✅ Signal ranking — business impact score, top 3 surfaced with priority badges
+5. ✅ Synthesis overhaul — deal-specific, org-context-aware, quality bar examples
+6. ✅ Slack integration — per-org webhook, critical/high signal alerts
+7. ✅ ICP Positioning Matrix — where we win/lose per competitor, Claude-powered
+8. ✅ Win/Loss synthesis — field intelligence loop from deal notes to knowledge base

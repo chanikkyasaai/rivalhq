@@ -29,44 +29,40 @@ const MODEL = CLAUDE_BALANCED_MODEL;
 // ── Zod schemas ───────────────────────────────────────────────
 
 const SignalSchema = z.object({
+  // Use .catch() so any unrecognized type maps to "competitor_weakness"
   type: z.enum([
-    "pricing_change",
-    "aggressive_hiring",
-    "product_acceleration",
-    "customer_dissatisfaction",
-    "market_expansion",
-    "enterprise_push",
-    "funding_signal",
-    "competitor_weakness",
-    "your_opportunity",
-  ]),
-  severity: z.enum(["critical", "high", "medium", "low"]),
+    "pricing_change", "aggressive_hiring", "product_acceleration",
+    "customer_dissatisfaction", "market_expansion", "enterprise_push",
+    "funding_signal", "competitor_weakness", "your_opportunity",
+    "technology_bet", "channel_shift", "partnership_signal", "brand_repositioning",
+  ]).catch("competitor_weakness"),
+  severity: z.enum(["critical", "high", "medium", "low"]).catch("medium"),
   title: z.string(),
   description: z.string(),
-  evidence: z.array(z.string()),
-  recommended_action: z.string(),
-  relevant_to_you: z.boolean(),
+  evidence: z.array(z.string()).default([]),
+  recommended_action: z.string().default(""),
+  relevant_to_you: z.boolean().default(true),
 });
 
 const BattleCardSchema = z.object({
-  their_strengths: z.array(z.string()),
-  their_weaknesses: z.array(z.string()),
-  how_you_win: z.array(z.string()),
-  proof_points: z.array(z.string()),
-  watch_out_for: z.array(z.string()),
+  their_strengths: z.array(z.string()).default([]),
+  their_weaknesses: z.array(z.string()).default([]),
+  how_you_win: z.array(z.string()).default([]),
+  proof_points: z.array(z.string()).default([]),
+  watch_out_for: z.array(z.string()).default([]),
 });
 
 const SelfAnalysisSchema = z.object({
-  key_differentiators: z.array(z.string()).min(1).max(6),
-  market_vulnerabilities: z.array(z.string()).min(1).max(6),
-  competitive_moats: z.array(z.string()).min(1).max(5),
-  customer_perception_summary: z.string(),
+  key_differentiators: z.array(z.string()).min(0).max(6).default([]),
+  market_vulnerabilities: z.array(z.string()).min(0).max(6).default([]),
+  competitive_moats: z.array(z.string()).min(0).max(5).default([]),
+  customer_perception_summary: z.string().default(""),
 });
 
 const SelfSynthesisOutputSchema = z.object({
-  signals: z.array(SignalSchema).min(1).max(10),
+  signals: z.array(SignalSchema).min(0).max(10).default([]),
   battle_card: BattleCardSchema,
-  summary: z.string(),
+  summary: z.string().default(""),
   self_analysis: SelfAnalysisSchema,
 });
 
@@ -126,14 +122,17 @@ ${intel.news ? JSON.stringify(intel.news, null, 2) : "Not available"}
 
 LINKEDIN COMPANY ACTIVITY:
 ${intel.linkedin_company ? JSON.stringify(intel.linkedin_company, null, 2) : "Not available"}
-
+${intel.raw_pages && intel.raw_pages.length > 0 ? `
+RAW PAGE TEXT (extract intelligence from this):
+${intel.raw_pages.slice(0, 4).map(p => `[${p.source.toUpperCase()}] ${p.text.slice(0, 800)}`).join("\n---\n")}
+` : ""}
 ---
 
 Analyze what the external data reveals and return JSON with this exact structure:
 {
   "signals": [
     {
-      "type": "your_opportunity|customer_dissatisfaction|product_acceleration|...",
+      "type": "MUST be one of: pricing_change, aggressive_hiring, product_acceleration, customer_dissatisfaction, market_expansion, enterprise_push, funding_signal, competitor_weakness, your_opportunity, technology_bet, channel_shift, partnership_signal, brand_repositioning",
       "severity": "critical|high|medium|low",
       "title": "what the market is signaling",
       "description": "2-3 sentences. What the external data reveals. Frame as market signals, not internal findings.",
@@ -171,7 +170,7 @@ async function callClaude(userPrompt: string): Promise<string | null> {
   return callClaudeCompletion({
     system: SYSTEM_PROMPT,
     user: userPrompt,
-    maxTokens: 5000,
+    maxTokens: 4096,
     model: MODEL,
     temperature: 0.2,
   });

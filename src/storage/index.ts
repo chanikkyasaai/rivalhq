@@ -140,6 +140,28 @@ export async function getPreviousCompletedScan(
   return row ? rowToScan(row) : null;
 }
 
+export async function getPreviousNCompletedScans(
+  competitorId: string,
+  orgId: string,
+  excludeScanId: string,
+  n: number
+): Promise<ScanJob[]> {
+  const rows = await db
+    .select()
+    .from(scans)
+    .where(
+      and(
+        eq(scans.competitorId, competitorId),
+        eq(scans.orgId, orgId),
+        eq(scans.status, "complete"),
+        ne(scans.id, excludeScanId)
+      )
+    )
+    .orderBy(desc(scans.createdAt))
+    .limit(n);
+  return rows.map(rowToScan);
+}
+
 export async function updateScanResult(id: string, result: CompetitorAnalysis): Promise<void> {
   await db
     .update(scans)
@@ -334,6 +356,8 @@ export async function updateUserCompany(
     keyStrengths: string[];
     emailDigestEnabled: boolean;
     emailDigestFrequency: string;
+    slackWebhookUrl: string;
+    slackAlertsEnabled: boolean;
     geography: string;
     geographyLocation: string;
   }>
@@ -557,6 +581,8 @@ function rowToUserCompany(row: UserCompanyRow): UserCompany {
   if (row.emailDigestLastSentAt != null) {
     base.email_digest_last_sent_at = row.emailDigestLastSentAt;
   }
+  if (row.slackWebhookUrl != null) base.slack_webhook_url = row.slackWebhookUrl;
+  if (row.slackAlertsEnabled != null) base.slack_alerts_enabled = row.slackAlertsEnabled;
   if (row.geography != null) base.geography = row.geography;
   if (row.geographyLocation != null) base.geography_location = row.geographyLocation;
   return base;
@@ -675,6 +701,31 @@ export async function bootstrapDemoData(): Promise<{ orgId: string; userId: stri
 
   logger.info("Demo org bootstrapped", { orgId, userId });
   return { orgId, userId };
+}
+
+// ── CI Chat context loader ─────────────────────────────────────
+
+export async function getCIChatContext(orgId: string): Promise<{
+  competitors: Array<{
+    competitor: import("../types/index.js").Competitor;
+    latestAnalysis: import("../types/index.js").CompetitorAnalysis | null;
+    knowledgeEntries: import("../types/index.js").KnowledgeEntry[];
+  }>;
+}> {
+  const allCompetitors = await listCompetitors(orgId, false);
+
+  const results = await Promise.all(
+    allCompetitors.map(async (competitor) => {
+      const latestScan = await getLatestScan(competitor.id, orgId);
+      const latestAnalysis = latestScan?.status === "complete" && latestScan.result
+        ? latestScan.result
+        : null;
+      const knowledgeEntries = await getCompetitorKnowledgeEntries(competitor.id, orgId, 10);
+      return { competitor, latestAnalysis, knowledgeEntries };
+    })
+  );
+
+  return { competitors: results };
 }
 
 // ── Account reset ─────────────────────────────────────────────

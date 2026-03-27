@@ -1,10 +1,12 @@
 // ─────────────────────────────────────────────────────────────
 // RivalHQ — Dynamic Web Discovery
 //
-// Replaces fixed source list with live web search.
-// Finds ALL relevant pages about a competitor across the web.
+// Primary: Groq LLM knows URLs for well-known companies + can
+//          intelligently construct URLs for any company.
+// Fallback: DDG HTML search when Groq isn't available.
 // ─────────────────────────────────────────────────────────────
 
+import { config } from "../config/index.js";
 import { logger } from "../utils/logger.js";
 
 export type DiscoveredUrlCategory =
@@ -75,13 +77,20 @@ function categorizeUrl(url: string, title: string, snippet: string): DiscoveredU
   return "other";
 }
 
-// Domains to skip (content farms, aggregators, irrelevant)
+// Domains to skip (Cloudflare-heavy, CAPTCHA-blocked, or low-signal)
 const SKIP_DOMAINS = new Set([
   "amazon.com", "wikipedia.org", "linkedin.com", "twitter.com", "x.com",
   "facebook.com", "instagram.com", "youtube.com", "medium.com",
-  "indeed.com", "glassdoor.com", "ziprecruiter.com", // job boards are too generic
+  "indeed.com", "glassdoor.com", "ziprecruiter.com",
   "google.com", "bing.com", "yahoo.com", "duckduckgo.com",
-  "quora.com", "stackoverflow.com", // too generic
+  "quora.com", "stackoverflow.com",
+  "crunchbase.com",     // Cloudflare-protected, always fails
+  "pitchbook.com",      // paywalled
+  "getapp.com",         // Cloudflare-heavy
+  "softwareadvice.com", // blocks bots consistently
+  "g2.com",             // CAPTCHA on every bot request — use DDG search instead
+  "capterra.com",       // Cloudflare + CAPTCHA — consistently fails
+  "trustpilot.com",     // bot detection blocks TinyFish reliably
 ]);
 
 function getDomain(url: string): string {
@@ -100,6 +109,107 @@ function shouldSkip(url: string): boolean {
     if (domain.includes(skip)) return true;
   }
   return false;
+}
+
+// ── Groq-powered URL discovery ────────────────────────────────
+// Uses LLM knowledge to find accurate URLs for well-known companies
+// and intelligently construct URLs for any company.
+
+async function discoverUrlsWithGroq(
+  companyName: string,
+  domain: string
+): Promise<DiscoveredUrl[]> {
+  const apiKey = config.GROQ_API_KEY;
+  if (!apiKey) return [];
+
+  const prompt = `You are a competitive intelligence researcher. Find the 8 most valuable URLs for gathering competitive intelligence about this company.
+
+Company: ${companyName}
+Domain: ${domain}
+
+IMPORTANT: Only include URLs that are VERY LIKELY TO EXIST and NOT blocked by Cloudflare or CAPTCHA.
+DO NOT include: crunchbase.com, pitchbook.com, getapp.com, softwareadvice.com, linkedin.com, g2.com, capterra.com, trustpilot.com (all CAPTCHA-blocked).
+
+Prioritize in this order:
+1. Pricing page (their own site, e.g. ${domain}/pricing)
+2. Jobs/careers page (their own site or greenhouse.io/lever.co/ashby.com)
+3. Changelog or releases page (their own site)
+4. Reddit community (reddit.com/r/{name} — very reliable, never blocked)
+5. Blog (their own site)
+6. Features or product page (their own site)
+7. Product Hunt page (producthunt.com/products/{slug} — accessible)
+8. News/press page (their own site /press or /newsroom)
+
+Use your knowledge of the actual URL slugs for this specific company.
+
+Return ONLY a JSON array:
+[{"url":"https://...","category":"pricing","title":"Company Pricing"},...]
+
+Categories: pricing, reviews, jobs, changelog, features, community, blog, news, customers, comparison, integrations, other
+
+Return exactly 6-8 URLs. Real URLs only, no guesses for obscure pages.`;
+
+  try {
+    const resp = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model: "llama-3.3-70b-versatile",
+        messages: [{ role: "user", content: prompt }],
+        temperature: 0.1,
+        max_tokens: 1500,
+        response_format: { type: "json_object" },
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+
+    if (!resp.ok) return [];
+    const json = await resp.json() as { choices?: Array<{ message?: { content?: string } }> };
+    const content = json.choices?.[0]?.message?.content ?? "";
+
+    // Parse JSON — might be wrapped in object or be an array
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(content);
+    } catch {
+      return [];
+    }
+
+    const arr: unknown[] = Array.isArray(parsed)
+      ? parsed
+      : Array.isArray((parsed as Record<string, unknown>).urls)
+        ? (parsed as Record<string, unknown>).urls as unknown[]
+        : Object.values(parsed as Record<string, unknown>).find(Array.isArray) as unknown[] ?? [];
+
+    const results: DiscoveredUrl[] = [];
+    for (const item of arr) {
+      if (typeof item !== "object" || !item) continue;
+      const rec = item as Record<string, unknown>;
+      const url = typeof rec.url === "string" ? rec.url.trim() : "";
+      const title = typeof rec.title === "string" ? rec.title.trim() : companyName;
+      const rawCat = typeof rec.category === "string" ? rec.category.trim() : "other";
+
+      if (!url.startsWith("http") || shouldSkip(url)) continue;
+
+      const category: DiscoveredUrlCategory = [
+        "pricing","reviews","jobs","changelog","features","customers",
+        "integrations","community","funding","comparison","news","blog","technical","other"
+      ].includes(rawCat) ? rawCat as DiscoveredUrlCategory : categorizeUrl(url, title, "");
+
+      const isExternal = !url.includes(domain);
+      const score = CATEGORY_SCORE[category] + (isExternal ? 0 : 1);
+      results.push({ url, title, snippet: "", category, score, isExternal });
+    }
+
+    logger.info("[webSearch] Groq discovery complete", { companyName, count: results.length });
+    return results;
+  } catch (err) {
+    logger.warn("[webSearch] Groq discovery failed", { error: String(err) });
+    return [];
+  }
 }
 
 // Search query templates — each targets different intel type
@@ -136,49 +246,38 @@ async function fetchDDGResults(query: string): Promise<Array<{ url: string; titl
     if (!response.ok) return [];
     const html = await response.text();
 
-    // Parse results from DDG HTML
+    // Extract snippets first (appear in order matching result links)
+    const snippets: string[] = [];
+    const snippetRegex = /class="result__snippet"[^>]*>([\s\S]*?)<\/a>/gi;
+    let sm;
+    while ((sm = snippetRegex.exec(html)) !== null) {
+      snippets.push(sm[1]!.replace(/<[^>]*>/g, "").trim());
+    }
+
+    // Extract result links — DDG href format: //duckduckgo.com/l/?uddg=ENCODED&rut=...
     const results: Array<{ url: string; title: string; snippet: string }> = [];
-
-    // Extract result blocks: <div class="result__body">
-    const resultRegex = /<a[^>]+class="result__a"[^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>[\s\S]*?<a[^>]+class="result__snippet"[^>]*>([^<]*(?:<[^>]*>[^<]*<\/[^>]*>)*[^<]*)<\/a>/gi;
+    const resultARegex = /class="result__a"[^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>/gi;
     let match;
-    while ((match = resultRegex.exec(html)) !== null && results.length < 6) {
-      let url = match[1] ?? "";
-      const title = (match[2] ?? "").replace(/<[^>]*>/g, "").trim();
-      const snippet = (match[3] ?? "").replace(/<[^>]*>/g, "").trim();
+    let i = 0;
+    while ((match = resultARegex.exec(html)) !== null && results.length < 7) {
+      const href = match[1] ?? "";
+      const title = (match[2] ?? "").replace(/&amp;/g, "&").trim();
 
-      // DDG wraps in redirect — decode actual URL
-      if (url.includes("uddg=")) {
+      // Decode DDG redirect: href is like //duckduckgo.com/l/?uddg=ENCODED_URL&rut=...
+      let url = href;
+      if (href.includes("uddg=")) {
         try {
-          const urlParams = new URL("https://duckduckgo.com" + url).searchParams;
-          const actualUrl = urlParams.get("uddg");
-          if (actualUrl) url = decodeURIComponent(actualUrl);
-        } catch { /* keep original */ }
+          const qs = href.includes("?") ? href.split("?")[1]! : href;
+          const params = new URLSearchParams(qs);
+          const uddg = params.get("uddg");
+          if (uddg) url = uddg; // already decoded by URLSearchParams
+        } catch { /* keep href */ }
       }
 
       if (url.startsWith("http") && title) {
-        results.push({ url, title, snippet });
+        results.push({ url, title, snippet: snippets[i] ?? "" });
       }
-    }
-
-    // Fallback: simpler href extraction
-    if (results.length === 0) {
-      const hrefRegex = /class="result__a"[^>]*href="([^"]+)"/gi;
-      const titleRegex = /class="result__a"[^>]*>([^<]+)<\/a>/gi;
-      const hrefMatches = [...html.matchAll(hrefRegex)].slice(0, 6);
-      const titleMatches = [...html.matchAll(titleRegex)].slice(0, 6);
-      for (let i = 0; i < Math.min(hrefMatches.length, titleMatches.length); i++) {
-        let url = hrefMatches[i]![1]!;
-        if (url.includes("uddg=")) {
-          try {
-            const actualUrl = new URL("https://duckduckgo.com" + url).searchParams.get("uddg");
-            if (actualUrl) url = decodeURIComponent(actualUrl);
-          } catch { /* keep */ }
-        }
-        if (url.startsWith("http")) {
-          results.push({ url, title: titleMatches[i]![1]!.trim(), snippet: "" });
-        }
-      }
+      i++;
     }
 
     return results;
@@ -189,6 +288,8 @@ async function fetchDDGResults(query: string): Promise<Array<{ url: string; titl
 }
 
 // Main: discover all relevant URLs for a competitor
+// Primary: Groq LLM (knows real URLs for known companies + constructs likely ones for others)
+// Fallback: DDG HTML search
 export async function discoverCompetitorUrls(
   companyName: string,
   baseUrl: string,
@@ -199,36 +300,45 @@ export async function discoverCompetitorUrls(
 
   logger.info("[webSearch] Starting URL discovery", { companyName, domain });
 
-  const queries = buildSearchQueries(companyName, domain);
   const seen = new Set<string>();
-  const all: DiscoveredUrl[] = [];
+  let all: DiscoveredUrl[] = [];
 
-  // Run searches with small delay between them to be polite
-  for (const query of queries) {
-    const results = await fetchDDGResults(query);
-    for (const r of results) {
-      if (seen.has(r.url) || shouldSkip(r.url)) continue;
+  // Primary: Groq-powered discovery (fast, accurate, no rate limits)
+  const groqResults = await discoverUrlsWithGroq(companyName, domain);
+  for (const r of groqResults) {
+    if (!seen.has(r.url)) {
       seen.add(r.url);
-
-      const isExternal = !r.url.includes(domain);
-      const category = categorizeUrl(r.url, r.title, r.snippet);
-      const score = CATEGORY_SCORE[category] + (isExternal ? 0 : 1);
-
-      all.push({ url: r.url, title: r.title, snippet: r.snippet, category, score, isExternal });
+      all.push(r);
     }
-    // Small delay between queries
-    await new Promise(r => setTimeout(r, 500));
   }
 
-  // Also add the company's own homepage as high-value for recon
+  // Fallback: DDG search if Groq returned too few results
+  if (all.length < 5) {
+    logger.info("[webSearch] Groq returned few results, trying DDG fallback", { count: all.length });
+    const queries = buildSearchQueries(companyName, domain);
+    for (const query of queries.slice(0, 4)) { // only 4 queries to avoid rate limits
+      const results = await fetchDDGResults(query);
+      for (const r of results) {
+        if (seen.has(r.url) || shouldSkip(r.url)) continue;
+        seen.add(r.url);
+        const isExternal = !r.url.includes(domain);
+        const category = categorizeUrl(r.url, r.title, r.snippet);
+        const score = CATEGORY_SCORE[category] + (isExternal ? 0 : 1);
+        all.push({ url: r.url, title: r.title, snippet: r.snippet, category, score, isExternal });
+      }
+      await new Promise(r => setTimeout(r, 500));
+    }
+  }
+
+  // Always ensure the company's own homepage is included
   if (!seen.has(baseUrl)) {
     all.push({ url: baseUrl, title: companyName, snippet: "Company homepage", category: "other", score: 5, isExternal: false });
   }
 
-  // Sort by score desc, then deduplicate similar URLs
+  // Sort by score desc
   all.sort((a, b) => b.score - a.score);
 
-  // Keep diversity: no more than 2 per category, except reviews (allow 3)
+  // Keep diversity: no more than N per category
   const categoryCount: Record<string, number> = {};
   const categoryMax: Record<DiscoveredUrlCategory, number> = {
     pricing: 1, reviews: 3, jobs: 1, changelog: 1, features: 1,
@@ -252,6 +362,7 @@ export async function discoverCompetitorUrls(
     found: all.length,
     selected: selected.length,
     categories: Object.keys(categoryCount).join(", "),
+    source: groqResults.length > 0 ? "groq" : "ddg",
   });
 
   return selected;

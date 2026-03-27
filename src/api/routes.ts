@@ -21,6 +21,7 @@ import { subscribe, emit, formatSSE } from "../utils/sse.js";
 import { logger } from "../utils/logger.js";
 import { synthesizeWithClaude } from "../agent/synthesis.js";
 import { generateDepartmentBriefs } from "../agent/departmentBriefs.js";
+import { generatePositioningMatrix } from "../agent/icpPositioning.js";
 import type { CompetitorAnalysis, AgentLogEntry } from "../types/index.js";
 import { generateId } from "../utils/helpers.js";
 import { db } from "../db/index.js";
@@ -200,6 +201,36 @@ api.post("/scans/:id/briefs", requireAuth, async (c) => {
   await updateScanResult(scanId, updated);
 
   return c.json({ ok: true, department_briefs: briefs });
+});
+
+api.post("/scans/:id/positioning", requireAuth, async (c) => {
+  const scanId = c.req.param("id") as string;
+  const orgId = c.get("orgId") as string;
+
+  const scan = await getScan(scanId);
+  if (!scan || scan.org_id !== orgId) {
+    return c.json({ error: "Not found" }, 404);
+  }
+
+  if (!scan.result) {
+    return c.json({ error: "No scan result available — run a scan first" }, 400);
+  }
+
+  const userCompany = await getUserCompany(orgId);
+  if (!userCompany) {
+    return c.json({ error: "Company profile not found" }, 400);
+  }
+
+  const result = scan.result as CompetitorAnalysis;
+  const matrix = await generatePositioningMatrix(result, userCompany);
+  if (!matrix) {
+    return c.json({ ok: false, reason: "Claude failed to generate positioning matrix" }, 500);
+  }
+
+  const updated: CompetitorAnalysis = { ...result, positioning_matrix: matrix };
+  await updateScanResult(scanId, updated);
+
+  return c.json({ ok: true, positioning_matrix: matrix });
 });
 
 const ClientLogSchema = z.object({

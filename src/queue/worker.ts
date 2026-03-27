@@ -19,6 +19,7 @@ import {
   appendScanLog,
   updateScanProgress,
   getPreviousCompletedScan,
+  getPreviousNCompletedScans,
   getLatestScan,
   listCompetitors,
   getMarketAnalysis,
@@ -30,6 +31,7 @@ import {
 import { emit } from "../utils/sse.js";
 import { generateId } from "../utils/helpers.js";
 import { logger } from "../utils/logger.js";
+import { config } from "../config/index.js";
 import type { SSEEventType, AgentLogEntry } from "../types/index.js";
 
 // Suppress unused import warning
@@ -102,10 +104,52 @@ async function processScanJob(data: ScanJobData): Promise<void> {
       });
     }
 
+    // Trend analysis — detect patterns across previous scans
+    if (!isSelfScan) {
+      try {
+        const prevScans = await getPreviousNCompletedScans(competitorId, orgId, scanId, 3);
+        if (prevScans.length > 0) {
+          const prevAnalyses = prevScans
+            .map(s => s.result)
+            .filter((r): r is import("../types/index.js").CompetitorAnalysis => r != null);
+          if (prevAnalyses.length > 0) {
+            const { analyzeTrends } = await import("../agent/trendAnalyzer.js");
+            result.trend_signals = analyzeTrends(result, prevAnalyses);
+            logger.info("Trend analysis complete", {
+              scanId,
+              trendCount: result.trend_signals.length,
+              prevScans: prevAnalyses.length,
+            });
+          }
+        }
+      } catch (trendErr) {
+        logger.warn("Trend analysis failed — continuing without trends", {
+          error: String(trendErr),
+        });
+      }
+    }
+
     await setScanResult(scanId, result, prevScanId);
     emit(scanId, "result", result);
     emit(scanId, "done", null);
     logger.info("Scan complete", { scanId });
+
+    // Fire Slack alert for critical/high signals (non-blocking)
+    const slackEnabled = (userCompany.slack_alerts_enabled && userCompany.slack_webhook_url) ||
+      (!userCompany.slack_alerts_enabled && !!config.SLACK_WEBHOOK_URL);
+    if (!isSelfScan && slackEnabled) {
+      const critHighSignals = (result.signals ?? []).filter(
+        s => s.severity === "critical" || s.severity === "high"
+      );
+      if (critHighSignals.length > 0) {
+        import("../integrations/slack.js").then(({ sendCriticalSignalAlert }) => {
+          const webhookOverride = userCompany.slack_webhook_url ?? undefined;
+          sendCriticalSignalAlert(result, critHighSignals, webhookOverride).catch((err) => {
+            logger.warn("Slack alert failed (non-fatal)", { error: String(err) });
+          });
+        }).catch(() => {});
+      }
+    }
 
     // Sync: if this was a self-scan and mirror analysis ran, persist self_analysis to company profile
     if (isSelfScan && result.self_analysis) {
@@ -115,22 +159,34 @@ async function processScanJob(data: ScanJobData): Promise<void> {
       logger.info("Mirror self-analysis saved to company profile", { orgId });
     }
 
-    // Fire-and-forget: generate department-specific intelligence briefs
-    refreshDepartmentBriefs(scanId, result, userCompany).catch((err) => {
-      logger.warn("Department briefs error (non-fatal)", { error: String(err) });
-    });
-
-    // Fire-and-forget: extract knowledge base entries (competitor scans only)
-    if (!isSelfScan) {
-      updateKnowledgeBase(scanId, result, competitor, userCompany, orgId).catch((err) => {
-        logger.warn("Knowledge base update error (non-fatal)", { error: String(err) });
+    // Background Groq calls run AFTER a delay to avoid TPM rate limits
+    // when multiple scans complete close together
+    const POST_SCAN_DELAY = 30_000; // 30s cooldown before background calls
+    setTimeout(() => {
+      // Generate department-specific intelligence briefs
+      refreshDepartmentBriefs(scanId, result, userCompany).catch((err) => {
+        logger.warn("Department briefs error (non-fatal)", { error: String(err) });
       });
-    }
 
-    // Fire-and-forget: refresh cross-competitor market synthesis
-    refreshMarketSynthesis(orgId).catch((err) => {
-      logger.warn("Market synthesis error (non-fatal)", { error: String(err) });
-    });
+      // Extract knowledge base entries (competitor scans only)
+      if (!isSelfScan) {
+        updateKnowledgeBase(scanId, result, competitor, userCompany, orgId).catch((err) => {
+          logger.warn("Knowledge base update error (non-fatal)", { error: String(err) });
+        });
+      }
+
+      // Refresh cross-competitor market synthesis
+      refreshMarketSynthesis(orgId).catch((err) => {
+        logger.warn("Market synthesis error (non-fatal)", { error: String(err) });
+      });
+
+      // Generate ICP positioning matrix (competitor scans only)
+      if (!isSelfScan) {
+        refreshPositioningMatrix(scanId, result, userCompany).catch((err) => {
+          logger.warn("Positioning matrix error (non-fatal)", { error: String(err) });
+        });
+      }
+    }, POST_SCAN_DELAY);
   } catch (err) {
     const errorMsg = err instanceof Error ? err.message : String(err);
     await setScanError(scanId, errorMsg);
@@ -254,5 +310,31 @@ export async function refreshDepartmentBriefs(
   logger.info("Department briefs saved", {
     scanId,
     generatedAt: briefs.generated_at,
+  });
+}
+
+// ── ICP Positioning Matrix refresh ───────────────────────────
+
+export async function refreshPositioningMatrix(
+  scanId: string,
+  result: import("../types/index.js").CompetitorAnalysis,
+  userCompany: import("../types/index.js").UserCompany
+): Promise<void> {
+  logger.info("Generating ICP positioning matrix", { scanId });
+
+  const { generatePositioningMatrix } = await import("../agent/icpPositioning.js");
+  const matrix = await generatePositioningMatrix(result, userCompany);
+  if (!matrix) {
+    logger.warn("ICP positioning matrix returned null", { scanId });
+    return;
+  }
+
+  const updatedResult = { ...result, positioning_matrix: matrix };
+  await updateScanResult(scanId, updatedResult);
+
+  logger.info("ICP positioning matrix saved", {
+    scanId,
+    winConditions: matrix.win_conditions.length,
+    lossConditions: matrix.loss_conditions.length,
   });
 }

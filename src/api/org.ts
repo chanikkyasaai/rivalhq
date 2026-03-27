@@ -21,6 +21,7 @@ import {
   getMarketAnalysis,
   getCompetitorKnowledgeEntries,
   getOrCreateSelfCompetitor,
+  getCIChatContext,
 } from "../storage/index.js";
 import { addScanJob } from "../queue/index.js";
 import { normalizeUrl, isValidUrl, checkSSRF, withTimeout, generateId } from "../utils/helpers.js";
@@ -111,6 +112,11 @@ orgApi.post("/setup/ensure", async (c) => {
     });
   }
 
+  // Auto-create self-competitor entry so MY COMPANY always appears in sidebar
+  if (company.url && isValidUrl(company.url) && checkSSRF(company.url)) {
+    await getOrCreateSelfCompetitor(orgId, company.name, company.url).catch(() => {});
+  }
+
   return c.json({ ok: true, org_id: orgId, company });
 });
 
@@ -151,6 +157,9 @@ orgApi.post("/setup", async (c) => {
     keyStrengths: key_strengths,
   });
 
+  // Auto-create self-competitor so MY COMPANY appears in sidebar immediately
+  await getOrCreateSelfCompetitor(org.id, company_name, url).catch(() => {});
+
   return c.json({ org, company }, 201);
 });
 
@@ -178,6 +187,8 @@ const UpdateCompanySchema = z.object({
   key_strengths: z.array(z.string()).max(10).optional(),
   email_digest_enabled: z.boolean().optional(),
   email_digest_frequency: z.enum(["daily", "weekly"]).optional(),
+  slack_webhook_url: z.string().max(500).optional(),
+  slack_alerts_enabled: z.boolean().optional(),
   geography: z.enum(["local", "national", "regional", "global"]).optional(),
   geography_location: z.string().max(100).optional(),
 });
@@ -203,6 +214,12 @@ orgApi.put("/company", requireAuth, async (c) => {
   }
   if (parsed.data.email_digest_frequency !== undefined) {
     updates["emailDigestFrequency"] = parsed.data.email_digest_frequency;
+  }
+  if (parsed.data.slack_webhook_url !== undefined) {
+    updates["slackWebhookUrl"] = parsed.data.slack_webhook_url;
+  }
+  if (parsed.data.slack_alerts_enabled !== undefined) {
+    updates["slackAlertsEnabled"] = parsed.data.slack_alerts_enabled;
   }
   if (parsed.data.geography !== undefined) updates["geography"] = parsed.data.geography;
   if (parsed.data.geography_location !== undefined) updates["geographyLocation"] = parsed.data.geography_location;
@@ -468,6 +485,87 @@ orgApi.post("/market-synthesis", requireAuth, async (c) => {
     logger.error("Market synthesis route error", { error: String(err) });
     return c.json({ ok: false, reason: "error" }, 500);
   }
+});
+
+// ── Ask Your CI — RAG chat ────────────────────────────────────
+
+const CIChatSchema = z.object({
+  question: z.string().min(3).max(500),
+  competitor_id: z.string().optional(),
+});
+
+orgApi.post("/ci-chat", requireAuth, async (c) => {
+  const orgId = c.get("orgId") as string;
+  const body = await c.req.json().catch(() => ({}));
+  const parsed = CIChatSchema.safeParse(body);
+  if (!parsed.success) return c.json({ error: "Invalid request" }, 400);
+
+  const { question, competitor_id } = parsed.data;
+
+  try {
+    const [chatCtx, userCompany] = await Promise.all([
+      getCIChatContext(orgId),
+      getUserCompany(orgId),
+    ]);
+
+    if (!userCompany) return c.json({ error: "Company not set up" }, 400);
+
+    const { answerCIQuestion } = await import("../agent/ciChat.js");
+    const result = await answerCIQuestion(question, {
+      ...chatCtx,
+      userCompany,
+      focusCompetitorId: competitor_id,
+    });
+
+    return c.json(result);
+  } catch (err) {
+    logger.error("CI chat route error", { error: String(err) });
+    return c.json({ ok: false, answer: "Error processing question.", sources: [] }, 500);
+  }
+});
+
+// ── Win/Loss Synthesis ────────────────────────────────────────
+
+const WinLossSchema = z.object({
+  notes: z.string().min(20).max(10000),
+});
+
+orgApi.post("/win-loss", requireAuth, async (c) => {
+  const orgId = c.get("orgId") as string;
+  const body = await c.req.json().catch(() => ({}));
+  const parsed = WinLossSchema.safeParse(body);
+  if (!parsed.success) return c.json({ error: "Notes required (min 20 chars)" }, 400);
+
+  const userCompany = await getUserCompany(orgId);
+  if (!userCompany) return c.json({ error: "Company not set up" }, 400);
+
+  const competitors = await listCompetitors(orgId);
+  const competitorNames = competitors.map(c => c.company_name);
+
+  const { analyzeWinLoss } = await import("../agent/winLoss.js");
+  const result = await analyzeWinLoss(parsed.data.notes, userCompany.name, competitorNames);
+
+  if (!result) return c.json({ ok: false, error: "Analysis failed" }, 500);
+
+  // Persist useful knowledge entries to the knowledge base
+  if (result.knowledge_entries.length > 0) {
+    const { saveKnowledgeEntries } = await import("../storage/index.js");
+    for (const entry of result.knowledge_entries) {
+      const competitor = competitors.find(c =>
+        c.company_name.toLowerCase() === entry.competitor_name.toLowerCase()
+      );
+      if (competitor) {
+        await saveKnowledgeEntries(orgId, competitor.id, "win-loss-manual", [{
+          title: entry.title,
+          body: entry.body,
+          entry_type: "deal_note",
+          tags: entry.tags,
+        }]).catch(() => {});
+      }
+    }
+  }
+
+  return c.json({ ok: true, ...result });
 });
 
 // ── Discovery: Start ──────────────────────────────────────────

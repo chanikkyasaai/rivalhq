@@ -261,6 +261,38 @@ textarea { resize: vertical; min-height: 80px; }
 .change-item-sig-medium { border-left: 2px solid var(--amber) !important; }
 .change-item-sig-low { border-left: 2px solid var(--muted) !important; }
 .change-type-tag { font-family: var(--mono); font-size: 9px; padding: 2px 6px; flex-shrink: 0; letter-spacing: 0.06em; }
+/* ── ICP POSITIONING MATRIX ── */
+.icp-summary { background: var(--bg2); border: 1px solid var(--border); padding: 14px 16px; font-size: 13px; line-height: 1.6; color: rgba(240,238,233,0.85); margin-bottom: 4px; }
+.icp-card { background: var(--bg2); border: 1px solid var(--border); padding: 14px 16px; margin-bottom: 10px; }
+.icp-win { border-left: 2px solid var(--green) !important; }
+.icp-loss { border-left: 2px solid var(--red) !important; }
+.icp-segment { font-size: 12px; font-weight: 700; color: var(--fg); margin-bottom: 6px; }
+.icp-reason { font-size: 11px; color: rgba(240,238,233,0.65); line-height: 1.5; margin-bottom: 6px; }
+.icp-proof { font-size: 11px; color: var(--acid); font-style: italic; padding: 6px 10px; background: rgba(52,199,89,0.05); border-left: 2px solid rgba(52,199,89,0.3); margin-bottom: 6px; }
+.icp-mitigation { font-size: 11px; color: rgba(240,238,233,0.65); margin-bottom: 6px; }
+.icp-confidence { margin-top: 4px; }
+/* ── SIGNAL RANKING ── */
+.signal-top { box-shadow: 0 0 0 1px rgba(52,199,89,0.25); }
+.signal-priority-badge { font-family: var(--mono); font-size: 9px; padding: 2px 7px; letter-spacing: 0.1em; border: 1px solid; }
+.signal-priority-badge.priority-1 { background: rgba(52,199,89,0.12); color: var(--green); border-color: rgba(52,199,89,0.35); }
+.signal-priority-badge.priority-n { background: rgba(255,255,255,0.04); color: var(--muted); border-color: var(--border); }
+/* ── TREND SIGNALS ── */
+.trend-signals-box { background: var(--bg2); border: 1px solid var(--border); padding: 16px; margin-bottom: 20px; }
+.trend-signals-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
+.trend-signals-label { font-family: var(--mono); font-size: 9px; letter-spacing: 0.15em; color: var(--muted); text-transform: uppercase; }
+.trend-signal-item { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border); margin-bottom: 6px; }
+.trend-signal-item.severity-critical { border-left: 2px solid var(--red) !important; }
+.trend-signal-item.severity-high { border-left: 2px solid var(--amber) !important; }
+.trend-signal-item.severity-medium { border-left: 2px solid rgba(99,102,241,0.8) !important; }
+.trend-signal-item.severity-low { border-left: 2px solid var(--muted) !important; }
+.trend-signal-title { font-size: 12px; font-weight: 600; color: var(--fg); }
+.trend-signal-desc { font-size: 11px; color: rgba(240,238,233,0.65); line-height: 1.5; }
+.trend-signal-meta { display: flex; gap: 8px; align-items: center; margin-top: 2px; }
+.trend-tag { font-family: var(--mono); font-size: 9px; padding: 2px 6px; letter-spacing: 0.06em; border: 1px solid; }
+.trend-tag.critical { background: rgba(255,59,48,0.1); color: var(--red); border-color: rgba(255,59,48,0.3); }
+.trend-tag.high { background: rgba(255,165,0,0.1); color: var(--amber); border-color: rgba(255,165,0,0.3); }
+.trend-tag.medium { background: rgba(99,102,241,0.1); color: #818cf8; border-color: rgba(99,102,241,0.3); }
+.trend-tag.low { background: rgba(255,255,255,0.03); color: var(--muted); border-color: var(--border); }
 /* ── MARKET ANALYSIS ── */
 .market-analysis-box { background: var(--bg2); border: 1px solid var(--border); padding: 20px; margin-bottom: 20px; }
 .market-analysis-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 8px; }
@@ -531,6 +563,69 @@ textarea { resize: vertical; min-height: 80px; }
 .or-divider { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; font-family: var(--mono); font-size: 10px; color: var(--muted); }
 .or-divider::before, .or-divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
 
+/* ── DEMO ONBOARDING PREVIEW ── */
+.demo-ob-page {
+  min-height: 100vh; background: var(--bg); display: flex; flex-direction: column;
+  align-items: center; justify-content: center; padding: 40px 20px; font-family: var(--sans);
+}
+.demo-ob-label {
+  font-family: var(--mono); font-size: 10px; color: var(--acid); letter-spacing: 0.2em;
+  text-transform: uppercase; margin-bottom: 12px;
+}
+.demo-ob-title {
+  font-size: 32px; font-weight: 800; text-align: center; margin-bottom: 8px; max-width: 560px;
+}
+.demo-ob-sub {
+  font-size: 14px; color: var(--muted); text-align: center; margin-bottom: 48px;
+  max-width: 440px; line-height: 1.7;
+}
+.demo-ob-steps {
+  display: flex; gap: 0; align-items: stretch; max-width: 780px; width: 100%;
+  margin-bottom: 48px;
+}
+.demo-ob-step {
+  flex: 1; background: var(--bg2); border: 1px solid var(--border); padding: 28px 24px;
+  display: flex; flex-direction: column; gap: 10px; position: relative;
+}
+.demo-ob-step:not(:last-child)::after {
+  content: '→'; position: absolute; right: -16px; top: 50%; transform: translateY(-50%);
+  color: var(--muted); font-size: 18px; z-index: 1; background: var(--bg); padding: 0 2px;
+}
+.demo-ob-step.active { border-color: var(--acid); background: rgba(184,255,0,0.04); }
+.demo-ob-step-num {
+  font-family: var(--mono); font-size: 10px; color: var(--acid); letter-spacing: 0.15em;
+}
+.demo-ob-step-title { font-size: 15px; font-weight: 700; }
+.demo-ob-step-desc { font-size: 12px; color: var(--muted); line-height: 1.6; }
+.demo-ob-step-preview {
+  margin-top: 8px; background: var(--bg3); border: 1px solid var(--border);
+  padding: 10px 12px; font-family: var(--mono); font-size: 10px; color: var(--muted);
+  line-height: 1.8;
+}
+.demo-ob-step-preview .preview-val { color: var(--white); }
+.demo-ob-cta {
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+}
+.demo-ob-enter {
+  background: var(--acid); color: #000; font-family: var(--mono); font-size: 13px;
+  font-weight: 700; letter-spacing: 0.1em; padding: 14px 40px; border: none;
+  cursor: pointer; text-transform: uppercase; transition: opacity 0.15s;
+}
+.demo-ob-enter:hover { opacity: 0.85; }
+.demo-ob-footnote {
+  font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: 0.05em;
+}
+.demo-ob-progress {
+  width: 100%; max-width: 780px; height: 2px; background: var(--steel);
+  margin-bottom: 48px; overflow: hidden;
+}
+.demo-ob-progress-bar {
+  height: 100%; background: var(--acid); width: 0%;
+  transition: width 0.1s linear;
+}
+@keyframes ob-step-pulse { 0%,100% { border-color: var(--acid); } 50% { border-color: rgba(184,255,0,0.3); } }
+.demo-ob-step.pulsing { animation: ob-step-pulse 1s ease-in-out; }
+
 /* ── DEMO BANNER ── */
 .demo-banner {
   position: fixed; top: 0; left: 0; right: 0; z-index: 200;
@@ -780,6 +875,185 @@ textarea { resize: vertical; min-height: 80px; }
   .report-print-btn { display: none !important; }
   @page { margin: 2cm; }
 }
+
+/* ── Ask Your CI — Chat Panel ─────────────────────────────── */
+.ci-fab {
+  position: fixed;
+  bottom: 28px;
+  right: 28px;
+  z-index: 999;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  background: var(--acid);
+  color: #000;
+  border: none;
+  border-radius: 50px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 20px rgba(187,255,0,0.4);
+  transition: transform 0.15s, box-shadow 0.15s;
+  font-family: var(--mono);
+  letter-spacing: 0.02em;
+}
+.ci-fab:hover { transform: translateY(-2px); box-shadow: 0 6px 28px rgba(187,255,0,0.5); }
+.ci-fab i { width: 16px; height: 16px; }
+
+.ci-chat-panel {
+  position: fixed;
+  bottom: 90px;
+  right: 28px;
+  z-index: 1000;
+  width: 420px;
+  max-width: calc(100vw - 40px);
+  height: 560px;
+  max-height: calc(100vh - 120px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  display: none;
+  flex-direction: column;
+  box-shadow: 0 8px 40px rgba(0,0,0,0.5);
+  overflow: hidden;
+}
+.ci-chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.ci-chat-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--fg);
+}
+.ci-chat-title i { width: 16px; height: 16px; color: var(--acid); }
+.ci-badge {
+  font-size: 10px;
+  font-family: var(--mono);
+  color: var(--muted);
+  background: var(--bg);
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+}
+.ci-icon-btn {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 6px;
+  padding: 4px 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+}
+.ci-icon-btn:hover { color: var(--fg); border-color: var(--fg); }
+.ci-icon-btn i { width: 14px; height: 14px; }
+
+.ci-chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ci-welcome { color: var(--muted); font-size: 13px; line-height: 1.6; }
+.ci-welcome p { margin: 0 0 12px; }
+.ci-suggestions { display: flex; flex-direction: column; gap: 6px; }
+.ci-suggestion {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--fg);
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+.ci-suggestion:hover { border-color: var(--acid); color: var(--acid); }
+
+.ci-msg { font-size: 13px; line-height: 1.6; max-width: 90%; }
+.ci-msg-user {
+  align-self: flex-end;
+  background: var(--acid);
+  color: #000;
+  padding: 10px 14px;
+  border-radius: 12px 12px 2px 12px;
+  font-weight: 600;
+}
+.ci-msg-ai {
+  align-self: flex-start;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  padding: 12px 14px;
+  border-radius: 2px 12px 12px 12px;
+  color: var(--fg);
+  max-width: 100%;
+}
+.ci-answer p { margin: 0 0 8px; }
+.ci-answer p:last-child { margin: 0; }
+.ci-sources {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--muted);
+  font-family: var(--mono);
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+}
+.ci-thinking { color: var(--muted); font-style: italic; }
+.dot-1, .dot-2, .dot-3 { animation: dotBlink 1.2s infinite; }
+.dot-2 { animation-delay: 0.2s; }
+.dot-3 { animation-delay: 0.4s; }
+@keyframes dotBlink { 0%,80%,100%{opacity:0} 40%{opacity:1} }
+
+.ci-chat-input-row {
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.ci-chat-input {
+  flex: 1;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--fg);
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  outline: none;
+  font-family: inherit;
+}
+.ci-chat-input:focus { border-color: var(--acid); }
+.ci-send-btn {
+  background: var(--acid);
+  color: #000;
+  border: none;
+  border-radius: 8px;
+  padding: 10px 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.ci-send-btn:hover { opacity: 0.85; }
+.ci-send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.ci-send-btn i { width: 16px; height: 16px; }
+
+@media (max-width: 480px) {
+  .ci-fab { bottom: 72px; right: 16px; padding: 10px 16px; font-size: 12px; }
+  .ci-chat-panel { bottom: 130px; right: 8px; left: 8px; width: auto; }
+}
 </style>
 </head>
 <body>
@@ -794,8 +1068,9 @@ textarea { resize: vertical; min-height: 80px; }
 
 <!-- ── DEMO BANNER ── -->
 <div id="demo-banner" class="demo-banner hidden">
-  <span class="demo-banner-text">DEMO MODE — This is sample data from NimbleHR, a fictional company.</span>
-  <a href="index.html#/signup" class="demo-banner-cta">Sign up free →</a>
+  <span class="demo-banner-text">DEMO — NimbleHR war room. See how real users set up their account:</span>
+  <button onclick="window.__replayOnboarding()" style="background:rgba(0,0,0,0.15);border:1px solid rgba(0,0,0,0.3);color:#000;font-family:var(--mono);font-size:10px;padding:3px 10px;cursor:pointer;letter-spacing:0.05em">▶ View onboarding</button>
+  <a href="index.html#/signup" class="demo-banner-cta" style="margin-left:8px">Sign up free →</a>
   <button class="demo-banner-close" onclick="hideDemoBanner()">×</button>
 </div>
 
@@ -1127,12 +1402,6 @@ async function init() {
 
   state.company = me.data.company;
   await loadWarRoom();
-
-  // If no competitors yet, go to onboarding to add them
-  if (state.competitors.length === 0) {
-    renderOnboarding(1);
-    return;
-  }
 
   // Handle settings deep-link
   if (hash === 'settings') {
@@ -1991,7 +2260,7 @@ function renderOnboardingStep4() {
           </div>
           <div class="lm-score">${a.crowding_score}/10</div>
         </div>
-        <div class="lm-position-badge ${posClass}">${a.position.toUpperCase()}</div>
+        <div class="lm-position-badge ${posClass}">${(a.position ?? '').toUpperCase()}</div>
         <div class="lm-desc">${esc(a.position_description)}</div>
       </div>
 
@@ -2134,16 +2403,11 @@ function startScanStatusPoll() {
       const scan = r.data.scan;
       state.scans[compId] = scan;
 
-      // Scan just completed — refresh content tabs if viewing it
+      // Scan just completed — full re-render to get score badge + Report/Briefs/ICP tabs
       if (prev?.status !== 'complete' && scan.status === 'complete'
           && state.activeCompetitorId === compId && scan.result) {
-        const result = scan.result;
-        const intel = document.getElementById('tab-intelligence');
-        const bc = document.getElementById('tab-battlecard');
-        const raw = document.getElementById('tab-raw');
-        if (intel) intel.innerHTML = renderSignals(result, scan.id);
-        if (bc) bc.innerHTML = renderBattleCard(result);
-        if (raw) raw.innerHTML = renderRawData(result);
+        state.activeTab = 'intelligence';
+        renderCompetitorDetail();
         if (window.lucide) lucide.createIcons();
       }
 
@@ -2165,7 +2429,7 @@ function renderWarRoom() {
   const banner = document.createElement('div');
   banner.id = 'demo-banner';
   banner.className = 'demo-banner' + (IS_DEMO ? '' : ' hidden');
-  banner.innerHTML = '<span class="demo-banner-text">DEMO MODE — This is sample data from NimbleHR, a fictional company.</span><a href="index.html#/signup" class="demo-banner-cta">Sign up free →</a><button class="demo-banner-close" onclick="hideDemoBanner()">×</button>';
+  banner.innerHTML = '<span class="demo-banner-text">DEMO — NimbleHR war room. See how real users set up their account:</span><button onclick="window.__replayOnboarding()" style="background:rgba(0,0,0,0.15);border:1px solid rgba(0,0,0,0.3);color:#000;font-family:var(--mono);font-size:10px;padding:3px 10px;cursor:pointer;letter-spacing:0.05em">▶ View onboarding</button><a href="index.html#/signup" class="demo-banner-cta" style="margin-left:8px">Sign up free →</a><button class="demo-banner-close" onclick="hideDemoBanner()">×</button>';
   document.body.appendChild(banner);
   const tourEl = document.createElement('div');
   tourEl.id = 'tour-overlay';
@@ -2292,19 +2556,32 @@ function renderSidebar() {
     }
   }
 
-  // My company section (above VS)
+  // My company section (above VS) — always shown if company profile exists
   const mySection = document.getElementById('my-company-sidebar');
   if (mySection) {
     if (ownComp) {
       const scan = state.scans[ownComp.id];
       const status = scan?.status ?? 'none';
       const isActive = state.activeCompetitorId === ownComp.id;
+      const isScanning = scan?.status === 'running' || scan?.status === 'queued';
       mySection.innerHTML = `
         <div class="my-company-item ${isActive ? 'active' : ''}" onclick="selectCompetitor('${ownComp.id}')">
           <div class="competitor-status status-${status}"></div>
           <div class="competitor-info">
             <div class="competitor-name" style="color:var(--acid)">${esc(ownComp.company_name.replace(/\s*\(your company\)/i,''))}</div>
-            <div class="competitor-meta">${scan ? timeAgo(scan.updated_at) : 'never scanned'}</div>
+            <div class="competitor-meta">${isScanning ? 'analyzing…' : scan ? timeAgo(scan.updated_at) : 'not yet analyzed'}</div>
+          </div>
+          <span style="font-family:var(--mono);font-size:8px;color:var(--acid);border:1px solid var(--border-acid);padding:2px 5px">YOU</span>
+        </div>`;
+      mySection.style.display = '';
+    } else if (state.company) {
+      // Company exists but no self-scan yet — show with Analyze CTA
+      mySection.innerHTML = `
+        <div class="my-company-item" onclick="triggerSelfAnalysis()" style="cursor:pointer">
+          <div class="competitor-status status-none"></div>
+          <div class="competitor-info">
+            <div class="competitor-name" style="color:var(--acid)">${esc(state.company.name)}</div>
+            <div class="competitor-meta" style="color:var(--muted)">tap to analyze</div>
           </div>
           <span style="font-family:var(--mono);font-size:8px;color:var(--acid);border:1px solid var(--border-acid);padding:2px 5px">YOU</span>
         </div>`;
@@ -2317,7 +2594,11 @@ function renderSidebar() {
   const list = document.getElementById('competitor-list');
   if (!list) return;
   list.innerHTML = rivals.length === 0
-    ? `<div style="padding:16px;font-size:12px;color:var(--muted);text-align:center">No competitors yet</div>`
+    ? `<div style="padding:16px 12px;display:flex;flex-direction:column;gap:8px;align-items:stretch">
+        <div style="font-size:11px;color:var(--muted);text-align:center;font-family:var(--mono);line-height:1.5">No rivals tracked yet.<br>Add one to start getting intel.</div>
+        <button onclick="openAddCompetitorModal()" style="background:rgba(0,255,136,0.07);border:1px solid var(--border-acid);color:var(--acid);font-family:var(--mono);font-size:10px;padding:6px 10px;cursor:pointer;text-transform:uppercase;letter-spacing:1px">+ Add Competitor</button>
+        <button onclick="startDiscoverFromWarRoom()" style="background:transparent;border:1px solid var(--border);color:var(--muted);font-family:var(--mono);font-size:10px;padding:6px 10px;cursor:pointer;text-transform:uppercase;letter-spacing:1px">AI Discover →</button>
+      </div>`
     : rivals.map(c => {
         const scan = state.scans[c.id];
         const status = scan?.status ?? 'none';
@@ -2330,7 +2611,7 @@ function renderSidebar() {
               <div class="competitor-name">${esc(c.company_name)}</div>
               <div class="competitor-meta">${scan ? timeAgo(scan.updated_at) : 'never scanned'}</div>
             </div>
-            ${topSignal ? `<span class="severity-badge sev-${topSignal.severity}">${topSignal.severity.toUpperCase()}</span>` : ''}
+            ${topSignal ? `<span class="severity-badge sev-${topSignal.severity ?? ''}">${(topSignal.severity ?? '').toUpperCase()}</span>` : ''}
           </div>`;
       }).join('');
 }
@@ -2430,7 +2711,7 @@ function renderMarketAnalysis(ma) {
 
   const threatRows = (ma.threat_ranking ?? []).map(t => `
     <div class="threat-row">
-      <span class="threat-badge ${t.threat_level}">${t.threat_level.toUpperCase()}</span>
+      <span class="threat-badge ${t.threat_level ?? ''}">${(t.threat_level ?? '').toUpperCase()}</span>
       <span style="font-weight:600;font-size:13px;min-width:100px">${esc(t.competitor_name)}</span>
       <span style="font-size:12px;color:rgba(240,238,233,0.65);flex:1">${esc(t.reason)}</span>
     </div>`).join('');
@@ -2490,18 +2771,24 @@ function renderMainOverview() {
   const rivals = state.competitors.filter(c => !isMyCompanyCompetitor(c));
   const ownComp = state.competitors.find(c => isMyCompanyCompetitor(c));
 
-  if (rivals.length === 0 && !ownComp) {
+  if (rivals.length === 0) {
     main.innerHTML = `
-      <div class="main-topbar"><h1>War Room</h1></div>
+      <div class="main-topbar">
+        <div><h1>War Room</h1><div class="topbar-meta">0 competitors monitored</div></div>
+      </div>
       <div class="tab-content active">
         <div class="empty-state">
-          <div class="empty-title">Your war room is empty</div>
-          <div class="empty-sub">Don't know who you compete with? Let AI find them for you — or add a competitor manually.</div>
-          <button class="btn btn-ghost" style="margin-bottom:8px" onclick="analyzeMyCompany()">Analyze my company</button>
-          <button class="btn btn-primary" onclick="renderOnboarding(1)">Discover competitors →</button>
-          <button class="btn btn-ghost" style="margin-top:8px" onclick="openModal()">+ Add manually</button>
+          <div style="font-size:32px">🎯</div>
+          <div class="empty-title">No competitors tracked yet</div>
+          <div class="empty-sub" style="max-width:360px">Add your first competitor to start getting intelligence. Let AI discover who you compete with, or add one manually.</div>
+          <div style="display:flex;flex-direction:column;gap:10px;width:100%;max-width:280px;margin-top:8px">
+            <button class="btn btn-primary" onclick="startDiscoverFromWarRoom()"><i data-lucide="search" style="width:14px;height:14px"></i> AI Discover competitors</button>
+            <button class="btn btn-ghost" onclick="openAddCompetitorModal()">+ Add competitor manually</button>
+            ${!ownComp ? `<button class="btn btn-ghost" style="border-color:var(--border-acid);color:var(--acid)" onclick="triggerSelfAnalysis()"><i data-lucide="building-2" style="width:14px;height:14px"></i> Analyze my company first</button>` : ''}
+          </div>
         </div>
       </div>`;
+    lucide.createIcons();
     return;
   }
 
@@ -2579,8 +2866,9 @@ function renderMainOverview() {
           const scan = state.scans[c.id];
           const result = scan?.result;
           const signals = result?.signals ?? [];
-          const topSig = signals[0];
-          const critSigs = signals.filter(s => s.severity === 'critical' || s.severity === 'high');
+          const ranked = rankSignals(signals);
+          const topSig = ranked[0];
+          const critSigs = ranked.filter(s => s.severity === 'critical' || s.severity === 'high');
           const isScanning = scan?.status === 'running' || scan?.status === 'queued';
           return `
             <div class="overview-card ${isScanning ? 'scan-glow' : ''}" onclick="selectCompetitor('${c.id}')" style="cursor:pointer">
@@ -2589,10 +2877,10 @@ function renderMainOverview() {
                 ${isScanning ? `<div class="live-badge" style="font-size:8px"><div class="live-dot"></div>LIVE</div>` : ''}
               </div>
               <div class="overview-card-url">${esc(c.base_url)}</div>
-              ${critSigs.length > 0 ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px">${critSigs.slice(0,3).map(s => `<span class="severity-badge sev-${s.severity}">${s.severity.toUpperCase()}</span>`).join('')}</div>` : ''}
+              ${critSigs.length > 0 ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px">${critSigs.slice(0,3).map(s => `<span class="severity-badge sev-${s.severity ?? ''}">${(s.severity ?? '').toUpperCase()}</span>`).join('')}</div>` : ''}
               ${topSig
                 ? `<div class="overview-card-signal">
-                    ${esc(topSig.title)}
+                    <span class="signal-priority-badge priority-1" style="margin-right:6px;vertical-align:middle">TOP</span>${esc(topSig.title)}
                    </div>`
                 : `<div class="overview-card-signal" style="color:var(--muted);font-size:11px">No scan yet — click to run</div>`
               }
@@ -2633,6 +2921,7 @@ function renderCompetitorDetail() {
   const isOwn = isMyCompanyCompetitor(comp);
 
   const main = document.getElementById('main');
+  try {
   main.innerHTML = `
     <div class="main-topbar">
       <div>
@@ -2644,11 +2933,12 @@ function renderCompetitorDetail() {
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         ${scan?.status ? `<span class="severity-badge sev-${severityFromStatus(scan.status)}" style="font-size:10px;padding:4px 8px">${scan.status.toUpperCase()}</span>` : ''}
-        ${scan?.result?.completeness_score != null ? (() => {
-          const tier = scan.result.completeness_tier ?? 'partial';
-          const score = scan.result.completeness_score;
+        ${(() => {
+          const score = scan?.result?.completeness_score ?? scan?.completeness_score;
+          const tier = scan?.result?.completeness_tier ?? scan?.completeness_tier ?? 'partial';
+          if (score == null) return '';
           return `<span class="completeness-badge ${tier}">${score}/100 ${tier.toUpperCase()}</span>`;
-        })() : ''}
+        })()}
         <button class="btn btn-primary" onclick="scanNow('${comp.id}')" ${isRunning ? 'disabled' : ''}>
           ${isRunning ? 'Scanning...' : '▶ Scan Now'}
         </button>
@@ -2664,6 +2954,7 @@ function renderCompetitorDetail() {
       <div class="tab ${state.activeTab === 'log' ? 'active' : ''}" onclick="switchTab('log')">Live Log</div>
       ${scan?.result ? `<div class="tab ${state.activeTab === 'report' ? 'active' : ''}" onclick="switchTab('report')" style="color:var(--acid)">Report</div>` : ''}
       ${scan?.result ? `<div class="tab ${state.activeTab === 'briefs' ? 'active' : ''}" onclick="switchTab('briefs')" style="color:#a855f7">Briefs</div>` : ''}
+      ${scan?.result ? `<div class="tab ${state.activeTab === 'positioning' ? 'active' : ''}" onclick="switchTab('positioning')" style="color:var(--acid)">ICP</div>` : ''}
     </div>
     <div id="tab-intelligence" class="tab-content ${state.activeTab === 'intelligence' ? 'active' : ''}">
       ${renderSignals(scan?.result, scan?.id)}
@@ -2682,7 +2973,18 @@ function renderCompetitorDetail() {
     </div>
     <div id="tab-briefs" class="tab-content ${state.activeTab === 'briefs' ? 'active' : ''}">
       ${renderDepartmentBriefs(scan?.result, scan?.id)}
+    </div>
+    <div id="tab-positioning" class="tab-content ${state.activeTab === 'positioning' ? 'active' : ''}">
+      ${renderPositioningMatrix(scan?.result, scan?.id)}
     </div>`;
+  } catch (renderErr) {
+    // Render failed (likely bad data in a tab) — show safe fallback so sidebar stays clickable
+    console.error('renderCompetitorDetail failed:', renderErr);
+    main.innerHTML = `<div style="padding:32px;color:var(--red);font-family:var(--mono);font-size:12px">
+      Render error: ${String(renderErr).replace(/</g,'&lt;')}<br><br>
+      <button class="btn btn-primary" onclick="scanNow('${comp.id}')">▶ Re-scan to fix</button>
+    </div>`;
+  }
 
   // If scan is running, connect SSE
   if (scan && (isRunning || scan.status === 'queued')) {
@@ -2815,6 +3117,11 @@ window.analyzeMyCompany = async function(opts = {}) {
   }
 };
 
+// Alias — called from sidebar MY COMPANY CTA when no self-scan exists yet
+window.triggerSelfAnalysis = function() {
+  analyzeMyCompany({ focus: true });
+};
+
 // ── SSE Connection ────────────────────────────────────────────
 function connectSSE(scanId, competitorId) {
   if (state.eventSource) { state.eventSource.close(); state.eventSource = null; }
@@ -2842,8 +3149,9 @@ function connectSSE(scanId, competitorId) {
     const scan = state.scans[competitorId];
     if (scan) scan.status = status;
     renderSidebar();
-    // Only re-render detail for terminal statuses to avoid re-triggering connectSSE
-    if (state.activeCompetitorId === competitorId && (status === 'complete' || status === 'error' || status === 'failed')) {
+    // For error/failed: re-render immediately (no result event will follow)
+    // For complete: skip — the 'result' event fires right after with full data
+    if (state.activeCompetitorId === competitorId && (status === 'error' || status === 'failed')) {
       renderCompetitorDetail();
     }
   });
@@ -2866,19 +3174,17 @@ function connectSSE(scanId, competitorId) {
     if (result.self_analysis && state.company) {
       state.company.self_analysis = result.self_analysis;
     }
-    // Refresh intelligence + battlecard + briefs tabs
-    const intel = document.getElementById('tab-intelligence');
-    if (intel) intel.innerHTML = renderSignals(result, scan?.id);
-    const bc = document.getElementById('tab-battlecard');
-    if (bc) bc.innerHTML = renderBattleCard(result);
-    const raw = document.getElementById('tab-raw');
-    if (raw) raw.innerHTML = renderRawData(result);
-    const briefsEl = document.getElementById('tab-briefs');
-    if (briefsEl) briefsEl.innerHTML = renderDepartmentBriefs(result, scan?.id);
     // Invalidate knowledge cache for this competitor — new scan means new entries soon
     delete state.knowledge[competitorId];
-    renderSidebar();
-    if (state.activeCompetitorId === competitorId) renderCompetitorDetail();
+    // Full re-render: shows score badge, Report/Briefs/ICP tabs, all content
+    if (state.activeCompetitorId === competitorId) {
+      state.activeTab = 'intelligence'; // switch away from log to show results
+      renderCompetitorDetail();
+      renderSidebar();
+      if (window.lucide) lucide.createIcons();
+    } else {
+      renderSidebar();
+    }
   });
 
   es.addEventListener('error', e => {
@@ -2896,7 +3202,18 @@ function connectSSE(scanId, competitorId) {
     es.close();
     state.eventSource = null;
     renderSidebar();
-    if (state.activeCompetitorId === competitorId) renderCompetitorDetail();
+    // Schedule a re-fetch 40s after done to pick up background-generated briefs + ICP
+    // (refreshDepartmentBriefs + refreshPositioningMatrix run 30s after scan on the server)
+    setTimeout(async () => {
+      const r = await api('GET', `/competitors/${competitorId}/latest`);
+      if (r.ok && r.data.scan) {
+        state.scans[competitorId] = r.data.scan;
+        if (state.activeCompetitorId === competitorId) {
+          renderCompetitorDetail();
+          if (window.lucide) lucide.createIcons();
+        }
+      }
+    }, 40_000);
   });
 
   es.onerror = () => { es.close(); state.eventSource = null; };
@@ -3066,6 +3383,65 @@ function renderChangeReport(report) {
   </div>`;
 }
 
+// ── Signal Ranking (client-side) ──────────────────────────────
+const TYPE_URGENCY = {
+  pricing_change: 20, aggressive_hiring: 15, product_acceleration: 12,
+  enterprise_push: 18, funding_signal: 16, market_expansion: 14,
+  customer_dissatisfaction: 10, your_opportunity: 12, competitor_weakness: 8,
+  technology_bet: 10, channel_shift: 10, partnership_signal: 12, brand_repositioning: 8,
+};
+const SEVERITY_BASE = { critical: 100, high: 70, medium: 40, low: 15 };
+
+function rankSignals(signals, topN = 3) {
+  if (!signals || signals.length === 0) return [];
+  const scored = signals.map(s => {
+    const base = SEVERITY_BASE[s.severity] ?? 40;
+    const relevance = s.relevant_to_you ? 1.5 : 1.0;
+    const typeBonus = TYPE_URGENCY[s.type] ?? 8;
+    const evidenceBonus = Math.min((s.evidence?.length ?? 0) * 3, 12);
+    const actionBonus = s.recommended_action?.length > 20 ? 5 : 0;
+    const score = (base + typeBonus + evidenceBonus + actionBonus) * relevance;
+    return { ...s, rank_score: Math.round(score) };
+  });
+  scored.sort((a, b) => b.rank_score - a.rank_score);
+  return scored.map((s, i) => ({ ...s, rank_position: i + 1, is_top_signal: i < topN }));
+}
+
+function renderTrendSignals(trendSignals) {
+  if (!trendSignals || trendSignals.length === 0) return '';
+
+  const typeLabels = {
+    pricing_pattern: 'PRICING PATTERN',
+    hiring_acceleration: 'HIRING ACCEL',
+    sentiment_decline: 'SENTIMENT DROP',
+    product_velocity_change: 'PRODUCT VELOCITY',
+    messaging_pivot: 'MESSAGING PIVOT',
+    signal_escalation: 'ESCALATING',
+  };
+
+  const items = trendSignals.map(t => `
+    <div class="trend-signal-item severity-${t.severity}">
+      <div class="trend-signal-title">${esc(t.title)}</div>
+      <div class="trend-signal-desc">${esc(t.description)}</div>
+      <div class="trend-signal-meta">
+        <span class="trend-tag ${t.severity ?? ''}">${(t.severity ?? '').toUpperCase()}</span>
+        <span class="trend-tag ${t.confidence ?? ''}" style="font-family:var(--mono);font-size:9px;padding:2px 6px;border:1px solid var(--border);color:var(--muted)">${(typeLabels[t.type] ?? (t.type ?? '').replace(/_/g,' ').toUpperCase())}</span>
+        <span style="font-family:var(--mono);font-size:9px;color:var(--muted)">${t.scan_count} scans · ${t.confidence} confidence</span>
+      </div>
+    </div>`).join('');
+
+  return `<div class="trend-signals-box">
+    <div class="trend-signals-header">
+      <div>
+        <div class="trend-signals-label">Pattern Intelligence</div>
+        <div style="font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:4px">Trends detected across ${trendSignals[0]?.scan_count ?? ''} scans</div>
+      </div>
+      <span class="trend-tag ${trendSignals.some(t => t.severity === 'critical') ? 'critical' : trendSignals.some(t => t.severity === 'high') ? 'high' : 'medium'}">${trendSignals.length} PATTERN${trendSignals.length > 1 ? 'S' : ''}</span>
+    </div>
+    ${items}
+  </div>`;
+}
+
 function renderSignals(result, scanId) {
   if (didSynthesisFail(result)) {
     const retrying = !!scanId && state.retryingSynthesis.has(scanId);
@@ -3101,14 +3477,18 @@ function renderSignals(result, scanId) {
     ? `<div class="recommendation-box"><div class="recommendation-label">Summary</div>${esc(result.summary)}</div>`
     : '';
 
-  const cards = result.signals.map(s => `
-    <div class="signal-card">
+  // Rank signals by business impact score
+  const rankedSignals = rankSignals(result.signals);
+
+  const cards = rankedSignals.map(s => `
+    <div class="signal-card${s.is_top_signal ? ' signal-top' : ''}">
       <div class="signal-severity-bar sev-bar-${s.severity}"></div>
       <div class="signal-body">
         <div class="signal-header">
           <div class="signal-title">${esc(s.title)}</div>
-          <div style="display:flex;gap:6px;align-items:center">
-            <span class="severity-badge sev-${s.severity}">${s.severity.toUpperCase()}</span>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+            ${s.rank_position === 1 ? `<span class="signal-priority-badge priority-1">TOP PRIORITY</span>` : s.rank_position <= 3 ? `<span class="signal-priority-badge priority-n">#${s.rank_position}</span>` : ''}
+            <span class="severity-badge sev-${s.severity ?? ''}">${(s.severity ?? '').toUpperCase()}</span>
             ${s.relevant_to_you ? `<span class="signal-relevant-badge">RELEVANT TO YOU</span>` : ''}
           </div>
         </div>
@@ -3119,9 +3499,10 @@ function renderSignals(result, scanId) {
     </div>`).join('');
 
   const changeSection = result?.change_report ? renderChangeReport(result.change_report) : '';
+  const trendSection = result?.trend_signals?.length ? renderTrendSignals(result.trend_signals) : '';
   const comp = state.competitors.find(c => state.scans[c.id]?.id === scanId || state.scans[c.id]?.result?.scan_id === scanId);
   const knowledgeSection = comp ? renderKnowledgeTrail(state.knowledge[comp.id] ?? [], comp.id) : '';
-  return stats + changeSection + knowledgeSection + summary + cards;
+  return stats + changeSection + trendSection + knowledgeSection + summary + cards;
 }
 
 // ── Render Battle Card ─────────────────────────────────────────
@@ -3203,7 +3584,7 @@ function renderRawData(result) {
               : `<div class="tier-price">${t.price_monthly != null ? '$' + fmt(t.price_monthly) : '—'}</div>
                  <div class="tier-price-sub">/month ${t.price_annual != null ? '· $' + fmt(t.price_annual) + '/yr' : ''}</div>`
             }
-            ${t.features.slice(0, 8).map(f => `<div class="tier-feature">${esc(f)}</div>`).join('')}
+            ${(t.features ?? []).slice(0, 8).map(f => `<div class="tier-feature">${esc(f)}</div>`).join('')}
           </div>`).join('')}
       </div>
     </div>`;
@@ -3246,7 +3627,7 @@ function renderRawData(result) {
   if (intel.reviews) {
     const rv = intel.reviews;
     html += `<div class="data-section">
-      <div class="data-section-title">Reviews · ${rv.platform.toUpperCase()}</div>
+      <div class="data-section-title">Reviews · ${(rv.platform ?? 'web').toUpperCase()}</div>
       <div class="reviews-score">${rv.overall_score ?? '—'}</div>
       <div class="reviews-meta">${rv.total_reviews != null ? fmt(rv.total_reviews) + ' reviews' : ''} · ${rv.sentiment}</div>
       <div class="reviews-col">
@@ -3371,7 +3752,7 @@ function renderRawData(result) {
       ${(li.recent_posts ?? []).slice(0,5).map(p => `
         <div class="changelog-entry">
           <div>
-            <div style="font-size:12px;line-height:1.5">${esc(p.text.slice(0,180))}${p.text.length > 180 ? '…' : ''}</div>
+            <div style="font-size:12px;line-height:1.5">${esc((p.text ?? '').slice(0,180))}${(p.text ?? '').length > 180 ? '…' : ''}</div>
             <div class="changelog-text" style="color:var(--muted)">${esc(p.engagement)}</div>
           </div>
         </div>`).join('')}
@@ -3454,6 +3835,68 @@ window.generateBriefs = async function(scanId) {
   if (briefsEl) briefsEl.innerHTML = renderDepartmentBriefs(scan?.result, scanId);
 };
 
+// ── ICP Positioning Matrix ─────────────────────────────────────
+function renderPositioningMatrix(result, scanId) {
+  if (!result) {
+    return `<div class="empty-state"><div class="empty-title">No data yet</div><div class="empty-sub">Run a scan first.</div></div>`;
+  }
+
+  const matrix = result.positioning_matrix;
+  if (!matrix) {
+    return `<div class="empty-state">
+      <div class="empty-title">ICP Matrix not yet generated</div>
+      <div class="empty-sub">This is generated automatically after a scan. You can also generate it manually.</div>
+      <button class="btn btn-primary" style="margin-top:16px" onclick="window.generateIcpMatrix('${scanId}')">Generate ICP Matrix</button>
+    </div>`;
+  }
+
+  const winCards = (matrix.win_conditions ?? []).map(w => `
+    <div class="icp-card icp-win">
+      <div class="icp-segment">${esc(w.segment)}</div>
+      <div class="icp-reason">${esc(w.reason)}</div>
+      <div class="icp-proof">"${esc(w.proof_point ?? '')}"</div>
+      ${w.confidence ? `<div class="icp-confidence"><span class="trend-tag ${w.confidence}">${w.confidence.toUpperCase()} CONFIDENCE</span></div>` : ''}
+    </div>`).join('');
+
+  const lossCards = (matrix.loss_conditions ?? []).map(l => `
+    <div class="icp-card icp-loss">
+      <div class="icp-segment">${esc(l.segment)}</div>
+      <div class="icp-reason">${esc(l.reason)}</div>
+      <div class="icp-mitigation"><strong>Rep action:</strong> ${esc(l.mitigation ?? '')}</div>
+      ${l.risk_level ? `<div class="icp-confidence"><span class="trend-tag ${l.risk_level}">${l.risk_level.toUpperCase()} RISK</span></div>` : ''}
+    </div>`).join('');
+
+  const ts = matrix.generated_at ? `<div style="font-family:var(--mono);font-size:9px;color:var(--muted);margin-bottom:20px">Generated ${new Date(matrix.generated_at).toLocaleString()}</div>` : '';
+
+  return `${ts}
+    <div class="icp-summary">${esc(matrix.positioning_summary)}</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:24px">
+      <div>
+        <div style="font-family:var(--mono);font-size:9px;letter-spacing:0.15em;color:var(--green);text-transform:uppercase;margin-bottom:12px">Where We Win</div>
+        ${winCards || '<div style="color:var(--muted);font-size:12px">No win conditions yet</div>'}
+      </div>
+      <div>
+        <div style="font-family:var(--mono);font-size:9px;letter-spacing:0.15em;color:var(--red);text-transform:uppercase;margin-bottom:12px">Where We Lose / Avoid</div>
+        ${lossCards || '<div style="color:var(--muted);font-size:12px">No loss conditions yet</div>'}
+      </div>
+    </div>`;
+}
+
+window.generateIcpMatrix = async function(scanId) {
+  const btn = document.querySelector('#tab-positioning .btn-primary');
+  if (btn) { btn.textContent = 'Generating…'; btn.disabled = true; }
+  const res = await api('POST', `/scans/${scanId}/positioning`);
+  if (!res.ok) {
+    showToast('Failed to generate ICP matrix. Please retry.', 'error');
+    if (btn) { btn.textContent = 'Generate ICP Matrix'; btn.disabled = false; }
+    return;
+  }
+  const scan = Object.values(state.scans).find(s => s.id === scanId);
+  if (scan?.result) scan.result.positioning_matrix = res.data.positioning_matrix;
+  const el = document.getElementById('tab-positioning');
+  if (el) el.innerHTML = renderPositioningMatrix(scan?.result, scanId);
+};
+
 function renderReport(result, comp) {
   if (!result) {
     return `<div class="empty-state">
@@ -3503,7 +3946,7 @@ function renderReport(result, comp) {
         ${signals.map(s => `
           <div class="report-signal">
             <div class="report-signal-header">
-              <span class="severity-badge sev-${s.severity}">${s.severity.toUpperCase()}</span>
+              <span class="severity-badge sev-${s.severity ?? ''}">${(s.severity ?? '').toUpperCase()}</span>
               <span class="report-signal-title">${esc(s.title)}</span>
               ${s.relevant_to_you ? `<span class="signal-relevant-badge">RELEVANT TO YOU</span>` : ''}
             </div>
@@ -3582,6 +4025,7 @@ window.openModal = function() {
   document.getElementById('modal-overlay').classList.remove('hidden');
   document.getElementById('m-name').focus();
 };
+window.openAddCompetitorModal = window.openModal;
 window.closeModal = function() {
   document.getElementById('modal-overlay').classList.add('hidden');
   document.getElementById('modal-error').textContent = '';
@@ -3702,6 +4146,26 @@ window.renderSettings = function() {
         <div id="s-digest-msg" class="error-msg"></div>
       </div>
 
+      <div class="digest-section">
+        <div style="font-family:var(--mono);font-size:9px;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted);margin-bottom:20px;padding-bottom:12px;border-bottom:1px solid var(--border)">Slack Integration</div>
+        <div style="font-size:13px;color:rgba(240,238,233,0.7);margin-bottom:16px;line-height:1.6">
+          Send critical signal alerts to Slack when a scan detects high or critical competitor activity. Requires a Slack incoming webhook URL.
+        </div>
+        <div class="form-group">
+          <label>Webhook URL</label>
+          <input type="url" id="s-slack-webhook" placeholder="https://hooks.slack.com/services/..." value="${esc(comp.slack_webhook_url ?? '')}" style="font-family:var(--mono);font-size:11px">
+        </div>
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px">
+          <div>
+            <div style="font-size:13px;font-weight:600;color:var(--text)">Alert on Critical/High Signals</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:3px">Post to Slack immediately when a scan finds critical or high severity signals</div>
+          </div>
+          <input type="checkbox" id="s-slack-enabled" ${comp.slack_alerts_enabled ? 'checked' : ''} onchange="saveSlackPrefs()" style="flex-shrink:0;margin-top:2px;width:16px;height:16px;cursor:pointer">
+        </div>
+        <button class="btn btn-secondary" onclick="saveSlackPrefs()" style="margin-top:4px">Save Slack Settings</button>
+        <div id="s-slack-msg" class="error-msg" style="margin-top:8px"></div>
+      </div>
+
       <div style="margin-top:48px;padding-top:24px;border-top:1px solid var(--border)">
         <div style="font-family:var(--mono);font-size:9px;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted);margin-bottom:16px">Danger Zone</div>
         <div style="font-size:13px;color:rgba(240,238,233,0.7);margin-bottom:16px;line-height:1.6">
@@ -3740,6 +4204,23 @@ window.saveDigestPrefs = async function() {
   if (res.ok) {
     msg.style.color = 'var(--green)';
     msg.textContent = enabled ? `Digest ${frequency} enabled` : 'Digest disabled';
+    setTimeout(() => { msg.textContent = ''; }, 3000);
+  } else {
+    msg.style.color = 'var(--red)';
+    msg.textContent = 'Save failed';
+  }
+};
+
+window.saveSlackPrefs = async function() {
+  const webhookUrl = document.getElementById('s-slack-webhook')?.value?.trim() ?? '';
+  const enabled = document.getElementById('s-slack-enabled')?.checked ?? false;
+  const res = await api('PUT', '/company', { slack_webhook_url: webhookUrl, slack_alerts_enabled: enabled });
+  const msg = document.getElementById('s-slack-msg');
+  if (!msg) return;
+  if (res.ok) {
+    state.company = res.data.company;
+    msg.style.color = 'var(--green)';
+    msg.textContent = 'Slack settings saved';
     setTimeout(() => { msg.textContent = ''; }, 3000);
   } else {
     msg.style.color = 'var(--red)';
@@ -3848,16 +4329,136 @@ async function initDemo() {
     }
   }
 
-  // Show demo banner
-  document.getElementById('demo-banner')?.classList.remove('hidden');
-  syncDemoBannerOffset();
-
-  renderWarRoom();
-
-  if (TOUR_MODE) {
-    setTimeout(() => startTour(), 800);
-  }
+  // Show onboarding preview first, then transition to warroom
+  renderDemoOnboardingPreview(() => {
+    document.getElementById('demo-banner')?.classList.remove('hidden');
+    syncDemoBannerOffset();
+    renderWarRoom();
+    if (TOUR_MODE) setTimeout(() => startTour(), 800);
+  });
 }
+
+// ── Demo Onboarding Preview ─────────────────────────────────────
+// Shown in demo mode before warroom — illustrates the signup flow.
+// Animates through the 3 setup steps, then fires onDone() callback.
+
+function renderDemoOnboardingPreview(onDone) {
+  const STEPS = [
+    {
+      num: 'STEP 01',
+      title: 'Tell us about your company',
+      desc: 'Takes 60 seconds. We use this to make every signal relevant to your specific business.',
+      preview: [
+        { label: 'Company', val: 'NimbleHR' },
+        { label: 'What you do', val: 'Lightweight HR software for fast-growing startups' },
+        { label: 'Target market', val: 'Startups 10–200 employees, US' },
+      ],
+    },
+    {
+      num: 'STEP 02',
+      title: 'Find your competitors',
+      desc: 'Type a name or let AI discover who you compete with based on your company description.',
+      preview: [
+        { label: 'Rippling', val: '✓ added' },
+        { label: 'Gusto', val: '✓ added' },
+        { label: 'Lattice', val: '✓ added' },
+      ],
+    },
+    {
+      num: 'STEP 03',
+      title: 'Run your first scans',
+      desc: 'RivalHQ crawls pricing, jobs, reviews, changelog, and more — and Claude turns it into strategic signals.',
+      preview: [
+        { label: 'Rippling scan', val: 'complete — 2 critical signals' },
+        { label: 'Gusto scan', val: 'complete — 1 high signal' },
+        { label: 'Lattice scan', val: 'complete — 1 medium signal' },
+      ],
+    },
+  ];
+
+  const TOTAL_MS = 4800; // total auto-advance time
+  const STEP_MS = TOTAL_MS / STEPS.length;
+  let currentStep = 0;
+  let timerInterval = null;
+  let elapsed = 0;
+  let done = false;
+
+  function enter() {
+    if (done) return;
+    done = true;
+    if (timerInterval) clearInterval(timerInterval);
+    onDone();
+  }
+
+  function stepHtml(i) {
+    const s = STEPS[i];
+    const isActive = i === currentStep;
+    return `
+      <div class="demo-ob-step ${isActive ? 'active' : ''}" id="demo-ob-step-${i}">
+        <div class="demo-ob-step-num">${s.num}</div>
+        <div class="demo-ob-step-title">${s.title}</div>
+        <div class="demo-ob-step-desc">${s.desc}</div>
+        <div class="demo-ob-step-preview">
+          ${s.preview.map(p => `<div><span style="color:var(--muted)">${p.label}: </span><span class="preview-val">${p.val}</span></div>`).join('')}
+        </div>
+      </div>`;
+  }
+
+  function render() {
+    document.body.innerHTML = `
+      <div class="demo-ob-page">
+        <div class="demo-ob-label">RivalHQ — How it works</div>
+        <div class="demo-ob-title">From zero to war room in under 3 minutes</div>
+        <div class="demo-ob-sub">New users go through 3 quick steps. Here's what that looks like — then you'll see the actual product.</div>
+        <div class="demo-ob-progress"><div class="demo-ob-progress-bar" id="demo-ob-bar"></div></div>
+        <div class="demo-ob-steps">
+          ${STEPS.map((_, i) => stepHtml(i)).join('')}
+        </div>
+        <div class="demo-ob-cta">
+          <button class="demo-ob-enter" onclick="window.__demoEnter()">Enter War Room →</button>
+          <div class="demo-ob-footnote" id="demo-ob-note">auto-advancing in ${Math.ceil((TOTAL_MS - elapsed) / 1000)}s</div>
+        </div>
+      </div>`;
+  }
+
+  window.__demoEnter = enter;
+
+  render();
+
+  timerInterval = setInterval(() => {
+    elapsed += 100;
+    const pct = Math.min(100, (elapsed / TOTAL_MS) * 100);
+    const bar = document.getElementById('demo-ob-bar');
+    if (bar) bar.style.width = pct + '%';
+
+    const newStep = Math.min(STEPS.length - 1, Math.floor(elapsed / STEP_MS));
+    if (newStep !== currentStep) {
+      currentStep = newStep;
+      // Update active step highlight without full re-render
+      STEPS.forEach((_, i) => {
+        const el = document.getElementById(`demo-ob-step-${i}`);
+        if (!el) return;
+        el.classList.toggle('active', i === currentStep);
+        if (i === currentStep) el.classList.add('pulsing');
+      });
+    }
+
+    const note = document.getElementById('demo-ob-note');
+    const remaining = Math.max(0, Math.ceil((TOTAL_MS - elapsed) / 1000));
+    if (note) note.textContent = remaining > 0 ? `auto-advancing in ${remaining}s` : 'loading war room…';
+
+    if (elapsed >= TOTAL_MS) enter();
+  }, 100);
+}
+
+// Replay onboarding preview from warroom (demo banner button)
+window.__replayOnboarding = function() {
+  renderDemoOnboardingPreview(() => {
+    document.getElementById('demo-banner')?.classList.remove('hidden');
+    syncDemoBannerOffset();
+    renderWarRoom();
+  });
+};
 
 // ── Guided Tour ───────────────────────────────────────────────
 const TOUR_STEPS = [
@@ -3960,6 +4561,221 @@ window.hidePricingModal = hidePricingModal;
 
 // Init Lucide icons after DOM render
 setTimeout(() => { if (window.lucide) lucide.createIcons(); }, 50);
+
+// ── Ask Your CI — Chat Panel ──────────────────────────────────
+
+const CI_CHAT_SUGGESTIONS = [
+  "What are Rippling's biggest weaknesses I can use in a call?",
+  "Which competitor should I watch most closely right now?",
+  "What proof points can I use against Gusto?",
+  "Where do we consistently win deals?",
+  "What changed with competitors this week?",
+];
+
+function openWinLoss() {
+  document.getElementById('wl-panel').style.display = 'flex';
+  document.getElementById('wl-panel').style.flexDirection = 'column';
+  document.getElementById('wl-notes').focus();
+  if (window.lucide) lucide.createIcons();
+}
+
+function closeWinLoss() {
+  document.getElementById('wl-panel').style.display = 'none';
+}
+
+window.submitWinLoss = async function() {
+  const notes = document.getElementById('wl-notes')?.value?.trim() ?? '';
+  if (notes.length < 20) { showToast('Please paste at least 20 characters of notes.', 'error'); return; }
+
+  const btn = document.querySelector('#wl-panel .btn-primary');
+  const resultEl = document.getElementById('wl-result');
+  if (btn) { btn.textContent = 'Extracting…'; btn.disabled = true; }
+  if (resultEl) resultEl.style.display = 'none';
+
+  const endpoint = state.demo ? null : '/api/win-loss';
+  if (!endpoint) {
+    if (btn) { btn.textContent = 'Extract Intelligence'; btn.disabled = false; }
+    showToast('Win/Loss synthesis requires a real account.', 'error');
+    return;
+  }
+
+  const res = await api('POST', '/win-loss', { notes });
+  if (btn) { btn.textContent = 'Extract Intelligence'; btn.disabled = false; }
+
+  if (!res.ok || !resultEl) {
+    showToast('Extraction failed. Please retry.', 'error');
+    return;
+  }
+
+  const data = res.data;
+  const outcomeColor = { won: 'var(--green)', lost: 'var(--red)', neutral: 'var(--muted)' };
+
+  const signalHtml = (data.signals ?? []).map(s => `
+    <div style="border:1px solid var(--border);border-left:2px solid ${outcomeColor[s.outcome] ?? 'var(--muted)'};padding:10px 12px;margin-bottom:8px;background:var(--bg)">
+      <div style="font-family:var(--mono);font-size:9px;color:${outcomeColor[s.outcome]};letter-spacing:0.1em;margin-bottom:4px">${(s.outcome ?? '').toUpperCase()} · ${esc(s.competitor_name ?? '')}</div>
+      <div style="font-size:12px;font-weight:600;margin-bottom:4px">${esc(s.reason)}</div>
+      ${s.key_quote ? `<div style="font-size:11px;color:var(--acid);font-style:italic;padding:4px 8px;border-left:2px solid rgba(187,255,0,0.3);margin-bottom:4px">"${esc(s.key_quote)}"</div>` : ''}
+      ${(s.our_weaknesses_cited ?? []).length ? `<div style="font-size:11px;color:var(--red)">Gap: ${esc(s.our_weaknesses_cited[0])}</div>` : ''}
+    </div>`).join('');
+
+  resultEl.innerHTML = `
+    <div style="font-family:var(--mono);font-size:9px;color:var(--muted);margin-bottom:12px;letter-spacing:0.1em">EXTRACTED INTELLIGENCE</div>
+    ${signalHtml}
+    <div style="background:var(--bg2);border:1px solid var(--border);padding:10px 12px;font-size:12px;line-height:1.6;color:rgba(240,238,233,0.8);margin-top:8px">${esc(data.summary ?? '')}</div>
+    ${(data.knowledge_entries ?? []).length ? `<div style="font-family:var(--mono);font-size:9px;color:var(--green);margin-top:12px;letter-spacing:0.1em">✓ ${data.knowledge_entries.length} ENTRY${data.knowledge_entries.length > 1 ? 'S' : ''} ADDED TO KNOWLEDGE BASE</div>` : ''}
+  `;
+  resultEl.style.display = 'block';
+};
+
+function openCIChat() {
+  document.getElementById('ci-chat-panel').style.display = 'flex';
+  document.getElementById('ci-chat-input').focus();
+  if (window.lucide) lucide.createIcons();
+}
+
+function closeCIChat() {
+  document.getElementById('ci-chat-panel').style.display = 'none';
+}
+
+function setChatSuggestion(text) {
+  document.getElementById('ci-chat-input').value = text;
+  document.getElementById('ci-chat-input').focus();
+}
+
+async function sendCIChat() {
+  const input = document.getElementById('ci-chat-input');
+  const question = input.value.trim();
+  if (!question) return;
+
+  const messagesEl = document.getElementById('ci-chat-messages');
+  const sendBtn = document.getElementById('ci-chat-send');
+
+  // Add user message
+  messagesEl.innerHTML += `<div class="ci-msg ci-msg-user">${escapeHtml(question)}</div>`;
+  input.value = '';
+  sendBtn.disabled = true;
+
+  // Add loading indicator
+  const loadingId = 'ci-loading-' + Date.now();
+  messagesEl.innerHTML += `<div class="ci-msg ci-msg-ai" id="${loadingId}"><span class="ci-thinking">Thinking<span class="dot-1">.</span><span class="dot-2">.</span><span class="dot-3">.</span></span></div>`;
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+
+  try {
+    const endpoint = state.demo ? '/api/demo/ci-chat' : '/api/ci-chat';
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question }),
+    });
+    const data = await res.json();
+    const answerEl = document.getElementById(loadingId);
+    if (answerEl) {
+      const sourcesHtml = data.sources && data.sources.length > 0
+        ? `<div class="ci-sources">Sources: ${data.sources.join(', ')}</div>`
+        : '';
+      answerEl.innerHTML = `<div class="ci-answer">${formatCIAnswer(data.answer)}</div>${sourcesHtml}`;
+    }
+  } catch (e) {
+    const answerEl = document.getElementById(loadingId);
+    if (answerEl) answerEl.innerHTML = '<div class="ci-answer" style="color:var(--danger)">Error — please try again.</div>';
+  }
+
+  sendBtn.disabled = false;
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+function formatCIAnswer(text) {
+  // Convert markdown-style formatting to HTML
+  return text
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\n\n/g, '</p><p>')
+    .replace(/\n- /g, '<br>• ')
+    .replace(/\n(\d+)\. /g, '<br>$1. ')
+    .replace(/\n/g, '<br>');
+}
+
+function clearCIChat() {
+  document.getElementById('ci-chat-messages').innerHTML = `
+    <div class="ci-welcome">
+      <p>Ask anything about your competitors. I answer from your actual scan data — not generic market knowledge.</p>
+      <div class="ci-suggestions">
+        ${CI_CHAT_SUGGESTIONS.map(s => `<button class="ci-suggestion" onclick="setChatSuggestion(this.innerText)">${s}</button>`).join('')}
+      </div>
+    </div>`;
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeCIChat();
+});
+
+window.openCIChat = openCIChat;
+window.closeCIChat = closeCIChat;
+window.sendCIChat = sendCIChat;
+window.clearCIChat = clearCIChat;
+window.setChatSuggestion = setChatSuggestion;
 </script>
+
+<!-- ── Win/Loss FAB ───────────────────────────────────────────── -->
+<button class="ci-fab" onclick="openWinLoss()" title="Analyze deal notes for competitive intelligence" style="right:170px;background:linear-gradient(135deg,#a855f7,#7c3aed);">
+  <i data-lucide="clipboard-list"></i>
+  <span>Win/Loss</span>
+</button>
+
+<!-- ── Ask Your CI — Floating Button + Panel ─────────────────── -->
+<button class="ci-fab" onclick="openCIChat()" title="Ask your competitive intelligence">
+  <i data-lucide="message-circle"></i>
+  <span>Ask CI</span>
+</button>
+
+<!-- ── Win/Loss Panel ───────────────────────────────────────── -->
+<div class="ci-chat-panel" id="wl-panel" style="right:170px;display:none">
+  <div class="ci-chat-header" style="border-bottom-color:rgba(168,85,247,0.2)">
+    <div class="ci-chat-title">
+      <i data-lucide="clipboard-list"></i>
+      <span>Win/Loss Synthesis</span>
+      <span class="ci-badge" style="background:rgba(168,85,247,0.15);color:#c084fc;border-color:rgba(168,85,247,0.3)">CI Extraction</span>
+    </div>
+    <button onclick="closeWinLoss()" style="background:none;border:none;color:var(--muted);cursor:pointer;padding:4px;font-size:16px">✕</button>
+  </div>
+  <div style="padding:16px;display:flex;flex-direction:column;gap:12px;height:calc(100% - 60px);overflow-y:auto">
+    <div style="font-size:12px;color:var(--muted);line-height:1.5">Paste deal notes, call transcript, or loss email. Claude extracts competitive intelligence and adds it to your knowledge base.</div>
+    <textarea id="wl-notes" placeholder="Paste deal notes, call transcript, or email here..." style="width:100%;min-height:160px;background:var(--bg);border:1px solid var(--border);color:var(--fg);padding:10px;font-size:12px;font-family:var(--mono);resize:vertical;line-height:1.5;box-sizing:border-box"></textarea>
+    <button class="btn btn-primary" onclick="submitWinLoss()" style="background:linear-gradient(135deg,#a855f7,#7c3aed);border-color:#a855f7">Extract Intelligence</button>
+    <div id="wl-result" style="display:none"></div>
+  </div>
+</div>
+
+<div class="ci-chat-panel" id="ci-chat-panel">
+  <div class="ci-chat-header">
+    <div class="ci-chat-title">
+      <i data-lucide="brain-circuit"></i>
+      <span>Ask Your CI</span>
+      <span class="ci-badge">Powered by your data</span>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <button class="ci-icon-btn" onclick="clearCIChat()" title="Clear chat"><i data-lucide="rotate-ccw"></i></button>
+      <button class="ci-icon-btn" onclick="closeCIChat()"><i data-lucide="x"></i></button>
+    </div>
+  </div>
+  <div class="ci-chat-messages" id="ci-chat-messages">
+    <div class="ci-welcome">
+      <p>Ask anything about your competitors. I answer from your actual scan data — not generic market knowledge.</p>
+      <div class="ci-suggestions">
+        <button class="ci-suggestion" onclick="setChatSuggestion(this.innerText)">What are Rippling's biggest weaknesses I can use in a call?</button>
+        <button class="ci-suggestion" onclick="setChatSuggestion(this.innerText)">Which competitor should I watch most closely right now?</button>
+        <button class="ci-suggestion" onclick="setChatSuggestion(this.innerText)">What proof points can I use against Gusto?</button>
+        <button class="ci-suggestion" onclick="setChatSuggestion(this.innerText)">Where do we consistently win deals?</button>
+      </div>
+    </div>
+  </div>
+  <div class="ci-chat-input-row">
+    <input type="text" id="ci-chat-input" class="ci-chat-input" placeholder="Ask about your competitors..."
+      onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault();sendCIChat()}" />
+    <button id="ci-chat-send" class="ci-send-btn" onclick="sendCIChat()">
+      <i data-lucide="send"></i>
+    </button>
+  </div>
+</div>
+
 </body>
 </html>
